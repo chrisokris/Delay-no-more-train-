@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0a1120" />
+
+  <title>香港西九龍站 — 高鐵班次實時電子顯示屏</title>
+  <style>
+    :root {
+      --bg-dark: #0a1120;
+      --panel-bg: #111c33;
+      --row-alt: #16233f;
+      --header-bg: #1e3a5f;
+      --border: #253a5e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-gold: #fbbf24;
+      --status-green: #22c55e;
+      --status-amber: #f59e0b;
+      --status-red: #ef4444;
+      --status-blue: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft JhengHei", "PingFang HK", "Noto Sans TC", sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    header {
+      background: linear-gradient(90deg, #0f294a 0%, #1e3a5f 60%, #132a47 100%);
+      padding: 18px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--accent-gold);
+    }
+
+    .station-title h1 {
+      font-size: 28px;
+      letter-spacing: 1px;
+      font-weight: 700;
+    }
+    .station-title p {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-top: 4px;
+    }
+
+    .clock-box {
+      text-align: right;
+    }
+    #live-clock {
+      font-size: 36px;
+      font-weight: 700;
+      color: var(--accent-gold);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 2px;
+    }
+    #live-date {
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 32px;
+      background-color: #0d1629;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+    }
+    .tab-btn {
+      background: var(--panel-bg);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 8px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--accent-gold);
+      color: #0f172a;
+      border-color: var(--accent-gold);
+    }
+
+    .sync-info {
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--status-green);
+      display: inline-block;
+      box-shadow: 0 0 8px var(--status-green);
+    }
+
+    main {
+      flex: 1;
+      padding: 20px 32px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel-bg);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    thead th {
+      background-color: var(--header-bg);
+      color: #e2e8f0;
+      padding: 16px 14px;
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+      border-bottom: 2px solid var(--border);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.2s;
+    }
+    tbody tr:nth-child(even) {
+      background-color: var(--row-alt);
+    }
+    tbody td {
+      padding: 16px 14px;
+      font-size: 20px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .train-no {
+      font-weight: 700;
+      color: var(--accent-gold);
+      letter-spacing: 1px;
+    }
+    .time-highlight {
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .gate-badge {
+      display: inline-block;
+      background: #1e293b;
+      border: 1px solid #475569;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-weight: 700;
+      color: var(--status-blue);
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .status-ok { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+    .status-warn { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+    .status-err { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
+    .status-info { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8; }
+
+    footer {
+      background: #0d1629;
+      border-top: 1px solid var(--border);
+      padding: 10px 32px;
+      font-size: 14px;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+    }
+  
+    .status-ok {
+      background-color: rgba(34, 197, 94, 0.18);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+    }
+    .status-warn {
+      background-color: rgba(245, 158, 11, 0.22);
+      color: #facc15;
+      border: 1px solid rgba(250, 204, 21, 0.65);
+    }
+    .status-err {
+      background-color: rgba(239, 68, 68, 0.25);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.7);
+    }
+    .status-info {
+      background-color: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    @keyframes blinkYellow1s {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+
+    .hl-boarding { color:#facc15 !important; font-weight:800; animation:blinkYellow1s 1s infinite; }
+    .hl-gateclose { color:#f87171 !important; font-weight:800; animation:blinkYellow1s 1s infinite; }
+    .blink-yellow {
+      color: #facc15 !important;
+      background-color: rgba(250, 204, 21, 0.22) !important;
+      border: 1px solid #facc15 !important;
+      animation: blinkYellow1s 1s infinite;
+    }
+    .delayed-time { color: #f87171 !important; font-weight: 800; }
+    .scheduled-time { font-size: 12px; color: #94a3b8; font-weight: 500; text-decoration: line-through; }
+
+
+    /* Mobile & Tablet Responsive Enhancements (iOS Safari & Android Chrome) */
+    body {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    header {
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 14px 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .station-title h1 {
+      font-size: 20px;
+      line-height: 1.25;
+    }
+    .station-title p {
+      font-size: 12px;
+    }
+    .clock-box {
+      text-align: left;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      padding-top: 8px;
+    }
+    #live-clock {
+      font-size: 26px;
+      letter-spacing: 1px;
+    }
+    .toolbar {
+      padding: 10px 16px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tabs {
+      width: 100%;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 14px;
+      text-align: center;
+    }
+    .sync-info {
+      font-size: 12px;
+      width: 100%;
+    }
+    main {
+      padding: 12px 12px 20px 12px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    table {
+      min-width: 760px;
+    }
+    thead th {
+      padding: 12px 8px;
+      font-size: 13px;
+    }
+    tbody td {
+      padding: 12px 8px;
+      font-size: 15px;
+    }
+    .status-badge {
+      padding: 4px 10px;
+      font-size: 13px;
+    }
+    footer {
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)) 16px;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    @media (min-width: 768px) {
+      header {
+        padding: 18px 32px;
+        flex-wrap: nowrap;
+      }
+      .station-title h1 {
+        font-size: 28px;
+      }
+      .station-title p {
+        font-size: 13px;
+      }
+      .clock-box {
+        text-align: right;
+        width: auto;
+        display: block;
+        border-top: none;
+        padding-top: 0;
+      }
+      #live-clock {
+        font-size: 36px;
+        letter-spacing: 2px;
+      }
+      .toolbar {
+        padding: 12px 32px;
+        flex-wrap: nowrap;
+      }
+      .tabs {
+        width: auto;
+      }
+      .tab-btn {
+        flex: initial;
+        padding: 8px 20px;
+        font-size: 15px;
+      }
+      .sync-info {
+        font-size: 13px;
+        width: auto;
+      }
+      main {
+        padding: 20px 32px;
+      }
+      thead th {
+        padding: 16px 14px;
+        font-size: 16px;
+      }
+      tbody td {
+        padding: 16px 14px;
+        font-size: 20px;
+      }
+      .status-badge {
+        padding: 5px 14px;
+        font-size: 15px;
+      }
+      footer {
+        padding: 10px 32px;
+        flex-direction: row;
+        font-size: 14px;
+      }
+    }
+
+
+    /* 匯入更新 / 雲端 delay（File 2） */
+    .f2-imp-btn {
+      background: var(--panel-bg); color: var(--accent-gold);
+      border: 1px solid var(--border); padding: 6px 14px;
+      font-size: 13px; font-weight: 700; border-radius: 6px; cursor: pointer;
+      white-space: nowrap;
+    }
+    .f2-imp-btn:active { background: var(--header-bg); }
+    #f2-sync-note { color: var(--accent-gold); white-space: nowrap; }
+    .f2-overlay {
+      position: fixed; inset: 0; background: rgba(2, 6, 17, 0.78);
+      display: flex; align-items: flex-start; justify-content: center;
+      padding: calc(16px + env(safe-area-inset-top, 0px)) 12px 16px; z-index: 50;
+      overflow-y: auto;
+    }
+    .f2-overlay[hidden] { display: none; }
+    .f2-panel {
+      background: var(--panel-bg); border: 1px solid var(--border);
+      border-radius: 12px; max-width: 540px; width: 100%; padding: 18px;
+    }
+    .f2-panel h2 { font-size: 18px; margin-bottom: 8px; }
+    .f2-panel p { font-size: 13px; color: #cbd5e1; line-height: 1.55; margin: 6px 0; }
+    .f2-panel .f2-warn { color: #facc15; }
+    .f2-panel .f2-err { color: #f87171; }
+    .f2-panel .f2-ok { color: #4ade80; }
+    .f2-list {
+      margin: 10px 0; padding: 10px 12px; background: #0d1629;
+      border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; line-height: 1.7; max-height: 40vh; overflow-y: auto;
+      font-variant-numeric: tabular-nums; word-break: break-all;
+    }
+    .f2-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .f2-actions button {
+      flex: 1; min-width: 110px; padding: 11px 10px; font-size: 15px;
+      font-weight: 700; border-radius: 8px; cursor: pointer;
+      border: 1px solid var(--border); background: #0d1629; color: var(--text-main);
+    }
+    .f2-actions .f2-primary { background: var(--accent-gold); color: #0f172a; border-color: var(--accent-gold); }
+    .f2-actions .f2-danger { color: #f87171; }
+    .f2-plat-change { font-size: 12px; font-weight: 800; color: #facc15; margin-top: 3px; white-space: nowrap; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="station-title">
+      <h1>香港西九龍站 高鐵班次實時顯示屏</h1>
+      <div style="font-size:20px;font-weight:700;color:#fff;margin-top:2px">Made by Kristian that PK</div>
+      <p>HK West Kowloon Station — 12306 Live Train Information Board</p>
+    </div>
+    <div class="clock-box">
+      <div id="live-clock">--:--:--</div>
+      <div id="live-date">----年--月--日</div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('departures')" id="btn-dep">始發列車 (出發)</button>
+      <button class="tab-btn" onclick="switchTab('arrivals')" id="btn-arr">終到列車 (到達)</button>
+    </div>
+    <div class="sync-info">
+      <button type="button" class="f2-imp-btn" id="f2ImpBtn">匯入更新</button>
+      <span class="dot" id="sync-dot"></span>
+      <span id="sync-status">已載入內嵌班次資料 Embedded Data</span>
+      <span id="f2-sync-note"></span>
+    </div>
+  </div>
+
+
+  <div class="f2-overlay" id="f2Overlay" hidden>
+    <div class="f2-panel" role="dialog" aria-modal="true" aria-labelledby="f2Title">
+      <h2 id="f2Title">匯入更新（delay／轉台）</h2>
+      <p>揀 File 1 匯出嘅更新包（hsr-import-package.json）或者 delays.json，預覽後撳「確認套用」先會生效。本地解析，唔上傳。</p>
+      <p>Excel／PDF 解析喺 File 1 做；File 2 冇台長／輪椅欄位，更新包入面嗰啲資料喺呢度唔會顯示，只套用 delay／轉台（eta／etd／platform／track）。</p>
+      <p id="f2State"></p>
+      <div class="f2-list" id="f2Preview" hidden></div>
+      <p id="f2Msg"></p>
+      <div class="f2-actions">
+        <button type="button" id="f2PickBtn" class="f2-primary">揀檔案</button>
+        <button type="button" id="f2ApplyBtn" class="f2-primary" hidden>確認套用</button>
+        <button type="button" id="f2RestoreBtn" class="f2-danger" hidden>還原（清除匯入）</button>
+        <button type="button" id="f2CloseBtn">關閉</button>
+      </div>
+      <input type="file" id="f2File" accept=".json,application/json" hidden />
+    </div>
+  </div>
+
+  <main>
+    <table>
+      <thead id="table-head"></thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </main>
+
+  <footer>
+    <span>提示：請於列車開出前預留足夠時間辦理一地兩檢手續。預設提前 15 分鐘登車、5 分鐘關閉閘口。</span>
+    <span id="rule-display">同步來源：本機 trains-v3.json / trains.json（每 10 秒自動刷新）</span>
+  </footer>
+
+  <script>
+    let currentTab = 'departures';
+    let cachedData = null;
+
+    const fallbackData = {"departures": [{"train_no": "G5624", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "07:01", "boarding_time": "06:46", "gate_close_time": "06:56", "gate": "11A11B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 11, "cars": 8}, {"train_no": "G5820", "origin": "香港西九龍", "destination": "福田", "dep_time": "07:07", "boarding_time": "06:52", "gate_close_time": "07:02", "gate": "18A18B", "status": "準點", "remark": "直達福田（不停站）", "platform": 18, "cars": 8}, {"train_no": "G388", "origin": "香港西九龍", "destination": "武漢", "dep_time": "07:20", "boarding_time": "07:05", "gate_close_time": "07:15", "gate": "7A7B8A8B", "status": "準點", "remark": "福田、深圳北、虎門、廣州南、衡陽東、長沙南、嶽陽東", "platform": 8, "cars": 16}, {"train_no": "G6390", "origin": "香港西九龍", "destination": "汕頭", "dep_time": "07:26", "boarding_time": "07:11", "gate_close_time": "07:21", "gate": "5A6A", "status": "準點", "remark": "福田、深圳北、汕尾、惠來、汕頭南", "platform": 6, "cars": 8}, {"train_no": "G5636", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "07:31", "boarding_time": "07:16", "gate_close_time": "07:26", "gate": "14A14B", "status": "準點", "remark": "福田", "platform": 14, "cars": 8}, {"train_no": "G6566", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "07:41", "boarding_time": "07:26", "gate_close_time": "07:36", "gate": "3A4A", "status": "準點", "remark": "深圳北、東莞南、東莞、廣州新塘", "platform": 4, "cars": 8}, {"train_no": "G6080", "origin": "香港西九龍", "destination": "張家界西", "dep_time": "08:07", "boarding_time": "07:52", "gate_close_time": "08:02", "gate": "5A5B6A6B", "status": "準點", "remark": "深圳北、廣州南、廣州北、韶關、郴州西、衡陽東、邵陽、洞口、懷化南、鳳凰古城、吉首東", "platform": 6, "cars": 16}, {"train_no": "G5822", "origin": "香港西九龍", "destination": "福田", "dep_time": "08:12", "boarding_time": "07:57", "gate_close_time": "08:07", "gate": "11A11B", "status": "準點", "remark": "直達福田（不停站）", "platform": 11, "cars": 8}, {"train_no": "G5626", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "08:17", "boarding_time": "08:02", "gate_close_time": "08:12", "gate": "14A14B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 14, "cars": 8}, {"train_no": "G6582", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "08:22", "boarding_time": "08:07", "gate_close_time": "08:17", "gate": "18A18B", "status": "準點", "remark": "深圳北、南沙北", "platform": 18, "cars": 8}, {"train_no": "G6552", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "08:30", "boarding_time": "08:15", "gate_close_time": "08:25", "gate": "7A8A", "status": "準點", "remark": "福田、深圳北、光明城、常平", "platform": 8, "cars": 8}, {"train_no": "G924", "origin": "香港西九龍", "destination": "福州", "dep_time": "08:48", "boarding_time": "08:33", "gate_close_time": "08:43", "gate": "5A5B6A6B", "status": "準點", "remark": "福田、深圳北、東莞南、汕尾、潮汕、饒平、雲霄、漳州、廈門北、泉州南、莆田、福清西", "platform": 6, "cars": 16}, {"train_no": "G5638", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "08:56", "boarding_time": "08:41", "gate_close_time": "08:51", "gate": "18A18B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 18, "cars": 8}, {"train_no": "G914", "origin": "香港西九龍", "destination": "西安北", "dep_time": "09:02", "boarding_time": "08:47", "gate_close_time": "08:57", "gate": "7A8A", "status": "準點", "remark": "福田、深圳北、虎門、廣州南、韶關、郴州西、衡陽東、株洲西、長沙南、嶽陽東、咸寧北、武漢、信陽東、漯河西、鄭州、洛陽龍門、華山北", "platform": 8, "cars": 8}, {"train_no": "G6510", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "09:08", "boarding_time": "08:53", "gate_close_time": "09:03", "gate": "3A3B4A4B", "status": "準點", "remark": "福田、深圳北", "platform": 4, "cars": 16}, {"train_no": "G904", "origin": "香港西九龍", "destination": "天津西", "dep_time": "09:18", "boarding_time": "09:03", "gate_close_time": "09:13", "gate": "5A5B6A6B", "status": "準點", "remark": "深圳北、虎門、廣州南、韶關、樂昌東、郴州西、衡陽東、株洲西、長沙南、武漢、鄭州東、邯鄲東、石家莊、白洋淀", "platform": 5, "cars": 16}, {"train_no": "G5812", "origin": "香港西九龍", "destination": "福田", "dep_time": "09:23", "boarding_time": "09:08", "gate_close_time": "09:18", "gate": "11A11B", "status": "準點", "remark": "直達福田（不停站）", "platform": 11, "cars": 8}, {"train_no": "G6554", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "09:28", "boarding_time": "09:13", "gate_close_time": "09:23", "gate": "7A8A", "status": "準點", "remark": "深圳北、光明城、東莞南、常平、廣州新塘", "platform": 7, "cars": 8}, {"train_no": "G5628", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "09:35", "boarding_time": "09:20", "gate_close_time": "09:30", "gate": "18A18B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 18, "cars": 8}, {"train_no": "G6518", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "09:40", "boarding_time": "09:25", "gate_close_time": "09:35", "gate": "3A4A", "status": "準點", "remark": "深圳北、虎門、南沙北", "platform": 4, "cars": 8}, {"train_no": "G918", "origin": "香港西九龍", "destination": "成都東", "dep_time": "10:02", "boarding_time": "09:47", "gate_close_time": "09:57", "gate": "7A7B8A8B", "status": "準點", "remark": "深圳北、光明城、虎門、廣州南、肇慶東、桂林西、貴陽東、宜賓西、樂山", "platform": 8, "cars": 16}, {"train_no": "G5640", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "10:13", "boarding_time": "09:58", "gate_close_time": "10:08", "gate": "18A18B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 18, "cars": 8}, {"train_no": "G6048", "origin": "香港西九龍", "destination": "湛江西", "dep_time": "10:18", "boarding_time": "10:03", "gate_close_time": "10:13", "gate": "5A5B6A6B", "status": "準點", "remark": "福田、深圳北、虎門、廣州南、江門、台山、開平南、恩平、陽江、茂名", "platform": 6, "cars": 16}, {"train_no": "G5816", "origin": "香港西九龍", "destination": "福田", "dep_time": "10:23", "boarding_time": "10:08", "gate_close_time": "10:18", "gate": "11A11B", "status": "準點", "remark": "直達福田（不停站）", "platform": 11, "cars": 8}, {"train_no": "G6528", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "10:29", "boarding_time": "10:14", "gate_close_time": "10:24", "gate": "3A4A", "status": "準點", "remark": "福田、深圳北", "platform": 4, "cars": 8}, {"train_no": "G6534", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "10:35", "boarding_time": "10:20", "gate_close_time": "10:30", "gate": "7A8A", "status": "準點", "remark": "福田、深圳北、虎門", "platform": 8, "cars": 8}, {"train_no": "G6546", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "10:40", "boarding_time": "10:25", "gate_close_time": "10:35", "gate": "5A6A", "status": "準點", "remark": "深圳北、東莞南、常平、東莞、廣州新塘", "platform": 5, "cars": 8}, {"train_no": "G5630", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "10:46", "boarding_time": "10:31", "gate_close_time": "10:41", "gate": "18A18B", "status": "準點", "remark": "福田", "platform": 18, "cars": 8}, {"train_no": "G6584", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "11:02", "boarding_time": "10:47", "gate_close_time": "10:57", "gate": "11A11B", "status": "準點", "remark": "深圳北", "platform": 11, "cars": 8}, {"train_no": "G908", "origin": "香港西九龍", "destination": "昆明南", "dep_time": "11:14", "boarding_time": "10:59", "gate_close_time": "11:09", "gate": "3A3B4A4B", "status": "準點", "remark": "深圳北、廣州南、桂林西、貴陽北", "platform": 4, "cars": 16}, {"train_no": "G382", "origin": "香港西九龍", "destination": "北京西", "dep_time": "11:19", "boarding_time": "11:04", "gate_close_time": "11:14", "gate": "7A7B8A8B", "status": "準點", "remark": "深圳北、廣州南、長沙南、武漢、鄭州東、石家莊", "platform": 8, "cars": 16}, {"train_no": "G5818", "origin": "香港西九龍", "destination": "福田", "dep_time": "11:25", "boarding_time": "11:10", "gate_close_time": "11:20", "gate": "18A18B", "status": "準點", "remark": "直達福田（不停站）", "platform": 18, "cars": 8}, {"train_no": "G5642", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "11:30", "boarding_time": "11:15", "gate_close_time": "11:25", "gate": "14A14B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 14, "cars": 8}, {"train_no": "G902", "origin": "香港西九龍", "destination": "上海虹橋", "dep_time": "11:35", "boarding_time": "11:20", "gate_close_time": "11:30", "gate": "5A6A", "status": "準點", "remark": "深圳北、惠州北、河源東、贛州西、南昌東、景德鎮北、黃山北、杭州西、蘇州南", "platform": 5, "cars": 8}, {"train_no": "G6568", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "11:41", "boarding_time": "11:26", "gate_close_time": "11:36", "gate": "9A", "status": "準點", "remark": "深圳北、東莞南、常平、廣州新塘", "platform": 9, "cars": 8}, {"train_no": "G906", "origin": "香港西九龍", "destination": "重慶西", "dep_time": "11:52", "boarding_time": "11:37", "gate_close_time": "11:47", "gate": "7A7B8A8B", "status": "準點", "remark": "深圳北、廣州南、賀州、桂林西、貴陽東、遵義", "platform": 8, "cars": 16}, {"train_no": "G6574", "origin": "香港西九龍", "destination": "汕頭", "dep_time": "11:58", "boarding_time": "11:43", "gate_close_time": "11:53", "gate": "3A4A", "status": "準點", "remark": "深圳北、深圳坪山、惠陽、汕尾、潮陽、潮汕", "platform": 4, "cars": 8}, {"train_no": "G6540", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "12:03", "boarding_time": "11:48", "gate_close_time": "11:58", "gate": "5A6A", "status": "準點", "remark": "深圳北、虎門", "platform": 6, "cars": 8}, {"train_no": "G5632", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "12:13", "boarding_time": "11:58", "gate_close_time": "12:08", "gate": "11A11B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 11, "cars": 8}, {"train_no": "G6516", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "12:18", "boarding_time": "12:03", "gate_close_time": "12:13", "gate": "7A8A", "status": "準點", "remark": "深圳北、虎門", "platform": 7, "cars": 8}, {"train_no": "G6556", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "12:23", "boarding_time": "12:08", "gate_close_time": "12:18", "gate": "3A4A", "status": "準點", "remark": "深圳北、東莞南、常平、東莞", "platform": 4, "cars": 8}, {"train_no": "G5858", "origin": "香港西九龍", "destination": "福田", "dep_time": "12:34", "boarding_time": "12:19", "gate_close_time": "12:29", "gate": "18A18B", "status": "準點", "remark": "直達福田（不停站）", "platform": 18, "cars": 8}, {"train_no": "G6520", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "12:39", "boarding_time": "12:24", "gate_close_time": "12:34", "gate": "5A6A", "status": "準點", "remark": "深圳北、虎門", "platform": 5, "cars": 8}, {"train_no": "G5644", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "12:46", "boarding_time": "12:31", "gate_close_time": "12:41", "gate": "11A11B", "status": "準點", "remark": "福田", "platform": 11, "cars": 8}, {"train_no": "G6392", "origin": "香港西九龍", "destination": "汕頭", "dep_time": "12:55", "boarding_time": "12:40", "gate_close_time": "12:50", "gate": "3A4A", "status": "準點", "remark": "深圳北、東莞南、汕尾、潮南", "platform": 4, "cars": 8}, {"train_no": "G6530", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "13:15", "boarding_time": "13:00", "gate_close_time": "13:10", "gate": "7A8A", "status": "準點", "remark": "福田、深圳北、虎門", "platform": 8, "cars": 8}, {"train_no": "G5808", "origin": "香港西九龍", "destination": "福田", "dep_time": "13:24", "boarding_time": "13:09", "gate_close_time": "13:19", "gate": "11A11B", "status": "準點", "remark": "直達福田（不停站）", "platform": 11, "cars": 8}, {"train_no": "G6536", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "13:32", "boarding_time": "13:17", "gate_close_time": "13:27", "gate": "3A4A", "status": "準點", "remark": "福田、深圳北、虎門、南沙北", "platform": 4, "cars": 8}, {"train_no": "G6558", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "13:38", "boarding_time": "13:23", "gate_close_time": "13:33", "gate": "5A6A", "status": "準點", "remark": "福田、深圳北、東莞南、東莞、廣州新塘", "platform": 6, "cars": 8}, {"train_no": "G5620", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "13:49", "boarding_time": "13:34", "gate_close_time": "13:44", "gate": "11A11B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 11, "cars": 8}, {"train_no": "G386", "origin": "香港西九龍", "destination": "上海虹橋", "dep_time": "13:58", "boarding_time": "13:43", "gate_close_time": "13:53", "gate": "7A7B8A8B", "status": "準點", "remark": "福田、深圳北、廣州南、衡陽東、長沙南、武漢、合肥南、南京南、無錫東", "platform": 8, "cars": 16}, {"train_no": "G5646", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "14:04", "boarding_time": "13:49", "gate_close_time": "13:59", "gate": "14A14B", "status": "準點", "remark": "福田", "platform": 14, "cars": 8}, {"train_no": "G920", "origin": "香港西九龍", "destination": "福州", "dep_time": "14:14", "boarding_time": "13:59", "gate_close_time": "14:09", "gate": "3A3B4A4B", "status": "準點", "remark": "深圳北、東莞南、惠州南、惠東、汕尾、潮陽、潮汕、漳浦、廈門北、泉州東、莆田", "platform": 4, "cars": 16}, {"train_no": "G6548", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "14:32", "boarding_time": "14:17", "gate_close_time": "14:27", "gate": "7A8A", "status": "準點", "remark": "福田、深圳北、東莞南、東莞、廣州新塘", "platform": 8, "cars": 8}, {"train_no": "G5810", "origin": "香港西九龍", "destination": "福田", "dep_time": "14:38", "boarding_time": "14:23", "gate_close_time": "14:33", "gate": "11A11B", "status": "準點", "remark": "直達福田（不停站）", "platform": 11, "cars": 8}, {"train_no": "G5860", "origin": "香港西九龍", "destination": "福田", "dep_time": "14:46", "boarding_time": "14:31", "gate_close_time": "14:41", "gate": "18A18B", "status": "準點", "remark": "直達福田（不停站）", "platform": 18, "cars": 8}, {"train_no": "G922", "origin": "香港西九龍", "destination": "廈門", "dep_time": "14:54", "boarding_time": "14:39", "gate_close_time": "14:49", "gate": "5A6A", "status": "準點", "remark": "深圳北、惠州南、惠東、汕尾、陸豐、普寧、潮汕、詔安、漳浦、漳州", "platform": 5, "cars": 8}, {"train_no": "G6508", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "14:59", "boarding_time": "14:44", "gate_close_time": "14:54", "gate": "3A4A", "status": "準點", "remark": "深圳北、虎門、南沙北", "platform": 4, "cars": 8}, {"train_no": "G5622", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "15:06", "boarding_time": "14:51", "gate_close_time": "15:01", "gate": "11A11B", "status": "準點", "remark": "直達深圳北（不停站）", "platform": 11, "cars": 8}, {"train_no": "G6522", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "15:11", "boarding_time": "14:56", "gate_close_time": "15:06", "gate": "7A8A", "status": "準點", "remark": "深圳北、虎門", "platform": 8, "cars": 8}, {"train_no": "G6538", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "15:17", "boarding_time": "15:02", "gate_close_time": "15:12", "gate": "5A6A", "status": "準點", "remark": "深圳北、虎門", "platform": 6, "cars": 8}, {"train_no": "G5806", "origin": "香港西九龍", "destination": "福田", "dep_time": "15:27", "boarding_time": "15:12", "gate_close_time": "15:22", "gate": "18A18B", "status": "準點", "remark": "直達福田（不停站）", "platform": 18, "cars": 8}, {"train_no": "G928", "origin": "香港西九龍", "destination": "南寧東", "dep_time": "15:34", "boarding_time": "15:19", "gate_close_time": "15:29", "gate": "3A3B4A4B", "status": "準點", "remark": "深圳北、虎門、廣州南、佛山西、梧州南", "platform": 4, "cars": 16}, {"train_no": "G5634", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "15:46", "boarding_time": "15:31", "gate_close_time": "15:41", "gate": "11A11B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 11, "cars": 8}, {"train_no": "G6570", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "15:51", "boarding_time": "15:36", "gate_close_time": "15:46", "gate": "7A8A", "status": "準點", "remark": "深圳北、東莞南、常平", "platform": 8, "cars": 8}, {"train_no": "G6580", "origin": "香港西九龍", "destination": "肇慶東", "dep_time": "16:04", "boarding_time": "15:49", "gate_close_time": "15:59", "gate": "5A6A", "status": "準點", "remark": "福田、深圳北、光明城、虎門、廣州南、佛山西、三水南", "platform": 6, "cars": 8}, {"train_no": "G5828", "origin": "香港西九龍", "destination": "福田", "dep_time": "16:10", "boarding_time": "15:55", "gate_close_time": "16:05", "gate": "18A18B", "status": "準點", "remark": "直達福田（不停站）", "platform": 18, "cars": 8}, {"train_no": "G6512", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "16:16", "boarding_time": "16:01", "gate_close_time": "16:11", "gate": "3A3B4A4B", "status": "準點", "remark": "深圳北", "platform": 4, "cars": 16}, {"train_no": "G6586", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "16:27", "boarding_time": "16:12", "gate_close_time": "16:22", "gate": "11A11B", "status": "準點", "remark": "深圳北", "platform": 11, "cars": 8}, {"train_no": "G5648", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "16:32", "boarding_time": "16:17", "gate_close_time": "16:27", "gate": "14A14B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 14, "cars": 8}, {"train_no": "G6560", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "16:49", "boarding_time": "16:34", "gate_close_time": "16:44", "gate": "5A6A", "status": "準點", "remark": "福田、深圳北、東莞南、常平、東莞、廣州新塘", "platform": 6, "cars": 8}, {"train_no": "G6526", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "17:00", "boarding_time": "16:45", "gate_close_time": "16:55", "gate": "3A4A", "status": "準點", "remark": "特急 · 直達廣州南（不停站）", "platform": 4, "cars": 8}, {"train_no": "G5814", "origin": "香港西九龍", "destination": "福田", "dep_time": "17:10", "boarding_time": "16:55", "gate_close_time": "17:05", "gate": "11A11B", "status": "準點", "remark": "直達福田（不停站）", "platform": 11, "cars": 8}, {"train_no": "G6114", "origin": "香港西九龍", "destination": "長沙南", "dep_time": "17:16", "boarding_time": "17:01", "gate_close_time": "17:11", "gate": "7A7B8A8B", "status": "準點", "remark": "深圳北、廣州南、清遠、韶關、郴州西、株洲西", "platform": 8, "cars": 16}, {"train_no": "G5830", "origin": "香港西九龍", "destination": "福田", "dep_time": "17:24", "boarding_time": "17:09", "gate_close_time": "17:19", "gate": "18A18B", "status": "準點", "remark": "直達福田（不停站）", "platform": 18, "cars": 8}, {"train_no": "G6562", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "17:42", "boarding_time": "17:27", "gate_close_time": "17:37", "gate": "3A4A", "status": "準點", "remark": "深圳北、東莞南、東莞、廣州新塘", "platform": 4, "cars": 8}, {"train_no": "G5650", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "17:54", "boarding_time": "17:39", "gate_close_time": "17:49", "gate": "18A18B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 18, "cars": 8}, {"train_no": "G6524", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "18:00", "boarding_time": "17:45", "gate_close_time": "17:55", "gate": "5A6A", "status": "準點", "remark": "深圳北、南沙北", "platform": 6, "cars": 8}, {"train_no": "G6578", "origin": "香港西九龍", "destination": "汕頭", "dep_time": "18:07", "boarding_time": "17:52", "gate_close_time": "18:02", "gate": "7A8A", "status": "準點", "remark": "深圳北、深圳坪山、惠東南、鮜門、陸豐、潮陽、潮汕", "platform": 8, "cars": 8}, {"train_no": "G6590", "origin": "香港西九龍", "destination": "梅州西", "dep_time": "18:13", "boarding_time": "17:58", "gate_close_time": "18:08", "gate": "3A3B4A4B", "status": "準點", "remark": "福田、深圳北、光明城、惠州北、河源東、龍川西、興寧南", "platform": 4, "cars": 16}, {"train_no": "G5862", "origin": "香港西九龍", "destination": "福田", "dep_time": "18:19", "boarding_time": "18:04", "gate_close_time": "18:14", "gate": "11A11B", "status": "準點", "remark": "直達福田（不停站）", "platform": 11, "cars": 8}, {"train_no": "G5656", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "18:32", "boarding_time": "18:17", "gate_close_time": "18:27", "gate": "5A5B6A6B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 5, "cars": 16}, {"train_no": "G926", "origin": "香港西九龍", "destination": "廈門", "dep_time": "18:37", "boarding_time": "18:22", "gate_close_time": "18:32", "gate": "7A7B8A8B", "status": "準點", "remark": "深圳北、惠東、汕尾、潮陽、潮汕、詔安、漳州", "platform": 8, "cars": 16}, {"train_no": "G5614", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "18:43", "boarding_time": "18:28", "gate_close_time": "18:38", "gate": "9A", "status": "準點", "remark": "福田", "platform": 9, "cars": 8}, {"train_no": "G5832", "origin": "香港西九龍", "destination": "福田", "dep_time": "18:49", "boarding_time": "18:34", "gate_close_time": "18:44", "gate": "18A18B", "status": "準點", "remark": "直達福田（不停站）", "platform": 18, "cars": 8}, {"train_no": "G6550", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "18:54", "boarding_time": "18:39", "gate_close_time": "18:49", "gate": "3A4A", "status": "準點", "remark": "深圳北、常平、廣州新塘", "platform": 4, "cars": 8}, {"train_no": "G6514", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "19:00", "boarding_time": "18:45", "gate_close_time": "18:55", "gate": "7A7B8A8B", "status": "準點", "remark": "深圳北、南沙北", "platform": 7, "cars": 16}, {"train_no": "G5652", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "19:13", "boarding_time": "18:58", "gate_close_time": "19:08", "gate": "11A11B", "status": "準點", "remark": "福田", "platform": 11, "cars": 8}, {"train_no": "G6398", "origin": "香港西九龍", "destination": "汕頭", "dep_time": "19:20", "boarding_time": "19:05", "gate_close_time": "19:15", "gate": "7A7B8A8B", "status": "準點", "remark": "福田、深圳北、東莞南、惠州南、惠東、汕尾、陸豐南、陸豐東", "platform": 8, "cars": 16}, {"train_no": "G6588", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "19:43", "boarding_time": "19:28", "gate_close_time": "19:38", "gate": "14A14B", "status": "準點", "remark": "福田、深圳北、光明城、虎門、南沙北", "platform": 14, "cars": 8}, {"train_no": "G5824", "origin": "香港西九龍", "destination": "福田", "dep_time": "19:54", "boarding_time": "19:39", "gate_close_time": "19:49", "gate": "11A11B", "status": "準點", "remark": "直達福田（不停站）", "platform": 11, "cars": 8}, {"train_no": "G896", "origin": "香港西九龍", "destination": "上海虹橋", "dep_time": "20:00", "boarding_time": "19:45", "gate_close_time": "19:55", "gate": "5A5B6A6B", "status": "準點", "remark": "", "platform": 5, "cars": 16}, {"train_no": "G5658", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "20:05", "boarding_time": "19:50", "gate_close_time": "20:00", "gate": "7A8A", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 8, "cars": 8}, {"train_no": "G5612", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "20:11", "boarding_time": "19:56", "gate_close_time": "20:06", "gate": "3A3B4A4B", "status": "準點", "remark": "福田", "platform": 4, "cars": 16}, {"train_no": "G5618", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "20:20", "boarding_time": "20:05", "gate_close_time": "20:15", "gate": "5A5B6A6B", "status": "準點", "remark": "福田", "platform": 6, "cars": 16}, {"train_no": "G5654", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "20:39", "boarding_time": "20:24", "gate_close_time": "20:34", "gate": "11A11B", "status": "準點", "remark": "福田", "platform": 11, "cars": 8}, {"train_no": "G5670", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "20:52", "boarding_time": "20:37", "gate_close_time": "20:47", "gate": "7A7B8A8B", "status": "準點", "remark": "區間特急 · 直達深圳北", "platform": 8, "cars": 16}, {"train_no": "G6532", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "20:57", "boarding_time": "20:42", "gate_close_time": "20:52", "gate": "3A4A", "status": "準點", "remark": "福田、深圳北、虎門", "platform": 4, "cars": 8}, {"train_no": "G6564", "origin": "香港西九龍", "destination": "廣州東", "dep_time": "21:02", "boarding_time": "20:47", "gate_close_time": "20:57", "gate": "5A6A", "status": "準點", "remark": "深圳北、東莞南、常平、東莞、廣州新塘", "platform": 6, "cars": 8}, {"train_no": "G5826", "origin": "香港西九龍", "destination": "福田", "dep_time": "21:12", "boarding_time": "20:57", "gate_close_time": "21:07", "gate": "11A11B", "status": "準點", "remark": "直達福田（不停站）", "platform": 11, "cars": 8}, {"train_no": "G5660", "origin": "香港西九龍", "destination": "汕尾", "dep_time": "21:44", "boarding_time": "21:29", "gate_close_time": "21:39", "gate": "7A8A", "status": "準點", "remark": "福田、深圳北", "platform": 8, "cars": 8}, {"train_no": "G5604", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "22:02", "boarding_time": "21:47", "gate_close_time": "21:57", "gate": "5A5B6A6B", "status": "準點", "remark": "福田", "platform": 5, "cars": 16}, {"train_no": "G6502", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "22:11", "boarding_time": "21:56", "gate_close_time": "22:06", "gate": "3A3B4A4B", "status": "準點", "remark": "福田、深圳北、虎門", "platform": 4, "cars": 16}, {"train_no": "G6506", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "22:26", "boarding_time": "22:11", "gate_close_time": "22:21", "gate": "5A5B6A6B", "status": "準點", "remark": "福田、深圳北", "platform": 6, "cars": 16}, {"train_no": "G6504", "origin": "香港西九龍", "destination": "廣州南", "dep_time": "22:37", "boarding_time": "22:22", "gate_close_time": "22:32", "gate": "7A8A", "status": "準點", "remark": "福田、深圳北", "platform": 8, "cars": 8}, {"train_no": "G5608", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "23:00", "boarding_time": "22:45", "gate_close_time": "22:55", "gate": "3A4A", "status": "準點", "remark": "福田", "platform": 4, "cars": 8}, {"train_no": "G9800", "origin": "香港西九龍", "destination": "深圳北", "dep_time": "23:50", "boarding_time": "23:35", "gate_close_time": "23:45", "gate": "14A14B", "status": "準點", "remark": "直達深圳北（不停站）", "platform": 14, "cars": 8}], "arrivals": [{"train_no": "G9799", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "06:00", "origin_dep_time": "05:35", "boarding_time": "05:45", "gate_close_time": "05:55", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "0G5800", "next_dep_time": "06:20"}, {"train_no": "G5669", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "07:00", "origin_dep_time": "06:33", "boarding_time": "06:45", "gate_close_time": "06:55", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G388", "next_dep_time": "07:20"}, {"train_no": "G5801", "origin": "福田", "destination": "香港西九龍", "arr_time": "07:06", "origin_dep_time": "06:52", "boarding_time": "06:51", "gate_close_time": "07:01", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6390", "next_dep_time": "07:26"}, {"train_no": "G5657", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "07:13", "origin_dep_time": "06:54", "boarding_time": "06:58", "gate_close_time": "07:08", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6566", "next_dep_time": "07:41"}, {"train_no": "G895", "origin": "上海虹橋", "destination": "香港西九龍", "arr_time": "07:25", "origin_dep_time": "20:15-1", "boarding_time": "07:10", "gate_close_time": "07:20", "status": "準點", "remark": "途經站點(待更新)", "platform": 5, "next_dep_train": "0G900", "next_dep_time": "08:01"}, {"train_no": "G6501", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "07:46", "origin_dep_time": "06:32", "boarding_time": "07:31", "gate_close_time": "07:41", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6080", "next_dep_time": "08:07"}, {"train_no": "G5819", "origin": "福田", "destination": "香港西九龍", "arr_time": "07:52", "origin_dep_time": "07:38", "boarding_time": "07:37", "gate_close_time": "07:47", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5822", "next_dep_time": "08:12"}, {"train_no": "G5625", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "07:59", "origin_dep_time": "07:36", "boarding_time": "07:44", "gate_close_time": "07:54", "status": "準點", "remark": "途經站點(待更新)", "platform": 13, "next_dep_train": "G5626", "next_dep_time": "08:17"}, {"train_no": "G5607", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "08:06", "origin_dep_time": "07:41", "boarding_time": "07:51", "gate_close_time": "08:01", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6552", "next_dep_time": "08:30"}, {"train_no": "G5609", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "08:19", "origin_dep_time": "07:55", "boarding_time": "08:04", "gate_close_time": "08:14", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G924", "next_dep_time": "08:48"}, {"train_no": "G5603", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "08:29", "origin_dep_time": "08:05", "boarding_time": "08:14", "gate_close_time": "08:24", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6510", "next_dep_time": "09:08"}, {"train_no": "G5637", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "08:36", "origin_dep_time": "08:12", "boarding_time": "08:21", "gate_close_time": "08:31", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5638", "next_dep_time": "08:56"}, {"train_no": "G5659", "origin": "汕尾", "destination": "香港西九龍", "arr_time": "08:42", "origin_dep_time": "07:05", "boarding_time": "08:27", "gate_close_time": "08:37", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G914", "next_dep_time": "09:02"}, {"train_no": "G6505", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "08:50", "origin_dep_time": "07:48", "boarding_time": "08:35", "gate_close_time": "08:45", "status": "準點", "remark": "途經站點(待更新)", "platform": 5, "next_dep_train": "G904", "next_dep_time": "09:18"}, {"train_no": "G5821", "origin": "福田", "destination": "香港西九龍", "arr_time": "09:01", "origin_dep_time": "08:45", "boarding_time": "08:46", "gate_close_time": "08:56", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5812", "next_dep_time": "09:23"}, {"train_no": "G6551", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "09:07", "origin_dep_time": "07:25", "boarding_time": "08:52", "gate_close_time": "09:02", "status": "準點", "remark": "途經站點(待更新)", "platform": 7, "next_dep_train": "G6554", "next_dep_time": "09:28"}, {"train_no": "G5627", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "09:17", "origin_dep_time": "08:53", "boarding_time": "09:02", "gate_close_time": "09:12", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5628", "next_dep_time": "09:35"}, {"train_no": "G6517", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "09:22", "origin_dep_time": "08:15", "boarding_time": "09:07", "gate_close_time": "09:17", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6518", "next_dep_time": "09:40"}, {"train_no": "G6397", "origin": "汕頭", "destination": "香港西九龍", "arr_time": "09:39", "origin_dep_time": "07:05", "boarding_time": "09:24", "gate_close_time": "09:34", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G918", "next_dep_time": "10:02"}, {"train_no": "G6527", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "09:49", "origin_dep_time": "08:43", "boarding_time": "09:34", "gate_close_time": "09:44", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6528", "next_dep_time": "10:29"}, {"train_no": "G5639", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "09:55", "origin_dep_time": "09:35", "boarding_time": "09:40", "gate_close_time": "09:50", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5640", "next_dep_time": "10:13"}, {"train_no": "G5617", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "10:00", "origin_dep_time": "09:30", "boarding_time": "09:45", "gate_close_time": "09:55", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6048", "next_dep_time": "10:18"}, {"train_no": "G5811", "origin": "福田", "destination": "香港西九龍", "arr_time": "10:07", "origin_dep_time": "09:53", "boarding_time": "09:52", "gate_close_time": "10:02", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5816", "next_dep_time": "10:23"}, {"train_no": "G6579", "origin": "肇慶東", "destination": "香港西九龍", "arr_time": "10:15", "origin_dep_time": "08:10", "boarding_time": "10:00", "gate_close_time": "10:10", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6534", "next_dep_time": "10:35"}, {"train_no": "G6545", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "10:21", "origin_dep_time": "08:33", "boarding_time": "10:06", "gate_close_time": "10:16", "status": "準點", "remark": "途經站點(待更新)", "platform": 5, "next_dep_train": "G6546", "next_dep_time": "10:40"}, {"train_no": "G5629", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "10:28", "origin_dep_time": "10:10", "boarding_time": "10:13", "gate_close_time": "10:23", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5630", "next_dep_time": "10:46"}, {"train_no": "G6581", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "10:39", "origin_dep_time": "09:39", "boarding_time": "10:24", "gate_close_time": "10:34", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G6584", "next_dep_time": "11:02"}, {"train_no": "G6113", "origin": "長沙南", "destination": "香港西九龍", "arr_time": "10:51", "origin_dep_time": "07:00", "boarding_time": "10:36", "gate_close_time": "10:46", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G908", "next_dep_time": "11:14"}, {"train_no": "G5619", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "10:56", "origin_dep_time": "10:35", "boarding_time": "10:41", "gate_close_time": "10:51", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G382", "next_dep_time": "11:19"}, {"train_no": "G6503", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "11:01", "origin_dep_time": "10:14", "boarding_time": "10:46", "gate_close_time": "10:56", "status": "準點", "remark": "途經站點(待更新)", "platform": 5, "next_dep_train": "G902", "next_dep_time": "11:35"}, {"train_no": "G5815", "origin": "福田", "destination": "香港西九龍", "arr_time": "11:08", "origin_dep_time": "10:54", "boarding_time": "10:53", "gate_close_time": "11:03", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5818", "next_dep_time": "11:25"}, {"train_no": "G5641", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "11:13", "origin_dep_time": "10:49", "boarding_time": "10:58", "gate_close_time": "11:08", "status": "準點", "remark": "途經站點(待更新)", "platform": 13, "next_dep_train": "G5642", "next_dep_time": "11:30"}, {"train_no": "G6565", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "11:18", "origin_dep_time": "09:30", "boarding_time": "11:03", "gate_close_time": "11:13", "status": "準點", "remark": "途經站點(待更新)", "platform": 9, "next_dep_train": "G6568", "next_dep_time": "11:41"}, {"train_no": "G6511", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "11:29", "origin_dep_time": "10:28", "boarding_time": "11:14", "gate_close_time": "11:24", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G906", "next_dep_time": "11:52"}, {"train_no": "G6573", "origin": "汕頭", "destination": "香港西九龍", "arr_time": "11:34", "origin_dep_time": "08:20", "boarding_time": "11:19", "gate_close_time": "11:29", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6574", "next_dep_time": "11:58"}, {"train_no": "G6539", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "11:40", "origin_dep_time": "10:37", "boarding_time": "11:25", "gate_close_time": "11:35", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6540", "next_dep_time": "12:03"}, {"train_no": "G5631", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "11:51", "origin_dep_time": "11:31", "boarding_time": "11:36", "gate_close_time": "11:46", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5632", "next_dep_time": "12:13"}, {"train_no": "G6515", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "11:56", "origin_dep_time": "10:52", "boarding_time": "11:41", "gate_close_time": "11:51", "status": "準點", "remark": "途經站點(待更新)", "platform": 7, "next_dep_train": "G6516", "next_dep_time": "12:18"}, {"train_no": "G6553", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "12:05", "origin_dep_time": "10:24", "boarding_time": "11:50", "gate_close_time": "12:00", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6556", "next_dep_time": "12:23"}, {"train_no": "G5817", "origin": "福田", "destination": "香港西九龍", "arr_time": "12:12", "origin_dep_time": "11:57", "boarding_time": "11:57", "gate_close_time": "12:07", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5858", "next_dep_time": "12:34"}, {"train_no": "G6519", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "12:20", "origin_dep_time": "11:15", "boarding_time": "12:05", "gate_close_time": "12:15", "status": "準點", "remark": "途經站點(待更新)", "platform": 5, "next_dep_train": "G6520", "next_dep_time": "12:39"}, {"train_no": "G5643", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "12:27", "origin_dep_time": "12:09", "boarding_time": "12:12", "gate_close_time": "12:22", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5644", "next_dep_time": "12:46"}, {"train_no": "G6389", "origin": "汕頭", "destination": "香港西九龍", "arr_time": "12:33", "origin_dep_time": "10:08", "boarding_time": "12:18", "gate_close_time": "12:28", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6392", "next_dep_time": "12:55"}, {"train_no": "G6529", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "12:44", "origin_dep_time": "11:46", "boarding_time": "12:29", "gate_close_time": "12:39", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6530", "next_dep_time": "13:15"}, {"train_no": "G5633", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "13:06", "origin_dep_time": "12:48", "boarding_time": "12:51", "gate_close_time": "13:01", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5808", "next_dep_time": "13:24"}, {"train_no": "G6535", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "13:13", "origin_dep_time": "12:13", "boarding_time": "12:58", "gate_close_time": "13:08", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6536", "next_dep_time": "13:32"}, {"train_no": "G6555", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "13:18", "origin_dep_time": "11:32", "boarding_time": "13:03", "gate_close_time": "13:13", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6558", "next_dep_time": "13:38"}, {"train_no": "G5857", "origin": "福田", "destination": "香港西九龍", "arr_time": "13:23", "origin_dep_time": "13:09", "boarding_time": "13:08", "gate_close_time": "13:18", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5860", "next_dep_time": "14:46"}, {"train_no": "G6583", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "13:31", "origin_dep_time": "12:22", "boarding_time": "13:16", "gate_close_time": "13:26", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5620", "next_dep_time": "13:49"}, {"train_no": "G6589", "origin": "梅州西", "destination": "香港西九龍", "arr_time": "13:37", "origin_dep_time": "11:03", "boarding_time": "13:22", "gate_close_time": "13:32", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G386", "next_dep_time": "13:58"}, {"train_no": "G5645", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "13:44", "origin_dep_time": "13:26", "boarding_time": "13:29", "gate_close_time": "13:39", "status": "準點", "remark": "途經站點(待更新)", "platform": 13, "next_dep_train": "G5646", "next_dep_time": "14:04"}, {"train_no": "G919", "origin": "福州", "destination": "香港西九龍", "arr_time": "13:52", "origin_dep_time": "08:50", "boarding_time": "13:37", "gate_close_time": "13:47", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G920", "next_dep_time": "14:14"}, {"train_no": "G5807", "origin": "福田", "destination": "香港西九龍", "arr_time": "14:08", "origin_dep_time": "13:54", "boarding_time": "13:53", "gate_close_time": "14:03", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5810", "next_dep_time": "14:38"}, {"train_no": "G6547", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "14:13", "origin_dep_time": "12:38", "boarding_time": "13:58", "gate_close_time": "14:08", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6548", "next_dep_time": "14:32"}, {"train_no": "G921", "origin": "廈門", "destination": "香港西九龍", "arr_time": "14:20", "origin_dep_time": "10:15", "boarding_time": "14:05", "gate_close_time": "14:15", "status": "準點", "remark": "途經站點(待更新)", "platform": 5, "next_dep_train": "G922", "next_dep_time": "14:54"}, {"train_no": "G6507", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "14:37", "origin_dep_time": "13:20", "boarding_time": "14:22", "gate_close_time": "14:32", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6508", "next_dep_time": "14:59"}, {"train_no": "G6525", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "14:43", "origin_dep_time": "13:43", "boarding_time": "14:28", "gate_close_time": "14:38", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6522", "next_dep_time": "15:11"}, {"train_no": "G5621", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "14:48", "origin_dep_time": "14:23", "boarding_time": "14:33", "gate_close_time": "14:43", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5622", "next_dep_time": "15:06"}, {"train_no": "G6521", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "14:53", "origin_dep_time": "14:00", "boarding_time": "14:38", "gate_close_time": "14:48", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6538", "next_dep_time": "15:17"}, {"train_no": "G5647", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "15:10", "origin_dep_time": "14:45", "boarding_time": "14:55", "gate_close_time": "15:05", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5806", "next_dep_time": "15:27"}, {"train_no": "G927", "origin": "南寧東", "destination": "香港西九龍", "arr_time": "15:15", "origin_dep_time": "11:18", "boarding_time": "15:00", "gate_close_time": "15:10", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G928", "next_dep_time": "15:34"}, {"train_no": "G5809", "origin": "福田", "destination": "香港西九龍", "arr_time": "15:26", "origin_dep_time": "15:12", "boarding_time": "15:11", "gate_close_time": "15:21", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5634", "next_dep_time": "15:46"}, {"train_no": "G6567", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "15:32", "origin_dep_time": "13:47", "boarding_time": "15:17", "gate_close_time": "15:27", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6570", "next_dep_time": "15:51"}, {"train_no": "G5859", "origin": "福田", "destination": "香港西九龍", "arr_time": "15:39", "origin_dep_time": "15:24", "boarding_time": "15:24", "gate_close_time": "15:34", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5828", "next_dep_time": "16:10"}, {"train_no": "G6533", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "15:45", "origin_dep_time": "14:40", "boarding_time": "15:30", "gate_close_time": "15:40", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6580", "next_dep_time": "16:04"}, {"train_no": "G905", "origin": "重慶西", "destination": "香港西九龍", "arr_time": "15:57", "origin_dep_time": "08:44", "boarding_time": "15:42", "gate_close_time": "15:52", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6512", "next_dep_time": "16:16"}, {"train_no": "G5623", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "16:09", "origin_dep_time": "15:44", "boarding_time": "15:54", "gate_close_time": "16:04", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G6586", "next_dep_time": "16:27"}, {"train_no": "G5805", "origin": "福田", "destination": "香港西九龍", "arr_time": "16:14", "origin_dep_time": "16:00", "boarding_time": "15:59", "gate_close_time": "16:09", "status": "準點", "remark": "途經站點(待更新)", "platform": 13, "next_dep_train": "G5648", "next_dep_time": "16:32"}, {"train_no": "G6557", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "16:31", "origin_dep_time": "14:41", "boarding_time": "16:16", "gate_close_time": "16:26", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6560", "next_dep_time": "16:49"}, {"train_no": "G6537", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "16:39", "origin_dep_time": "15:30", "boarding_time": "16:24", "gate_close_time": "16:34", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6526", "next_dep_time": "17:00"}, {"train_no": "G5635", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "16:50", "origin_dep_time": "16:26", "boarding_time": "16:35", "gate_close_time": "16:45", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5814", "next_dep_time": "17:10"}, {"train_no": "G907", "origin": "昆明南", "destination": "香港西九龍", "arr_time": "16:57", "origin_dep_time": "09:13", "boarding_time": "16:42", "gate_close_time": "16:52", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6114", "next_dep_time": "17:16"}, {"train_no": "G5827", "origin": "福田", "destination": "香港西九龍", "arr_time": "17:05", "origin_dep_time": "16:50", "boarding_time": "16:50", "gate_close_time": "17:00", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5830", "next_dep_time": "17:24"}, {"train_no": "G6559", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "17:24", "origin_dep_time": "15:40", "boarding_time": "17:09", "gate_close_time": "17:19", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6562", "next_dep_time": "17:42"}, {"train_no": "G5649", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "17:35", "origin_dep_time": "17:11", "boarding_time": "17:20", "gate_close_time": "17:30", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5650", "next_dep_time": "17:54"}, {"train_no": "G6523", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "17:40", "origin_dep_time": "16:32", "boarding_time": "17:25", "gate_close_time": "17:35", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6524", "next_dep_time": "18:00"}, {"train_no": "G6577", "origin": "汕頭", "destination": "香港西九龍", "arr_time": "17:47", "origin_dep_time": "15:09", "boarding_time": "17:32", "gate_close_time": "17:42", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6578", "next_dep_time": "18:07"}, {"train_no": "G385", "origin": "上海虹橋", "destination": "香港西九龍", "arr_time": "17:52", "origin_dep_time": "08:47", "boarding_time": "17:37", "gate_close_time": "17:47", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6590", "next_dep_time": "18:13"}, {"train_no": "G5813", "origin": "福田", "destination": "香港西九龍", "arr_time": "17:59", "origin_dep_time": "17:45", "boarding_time": "17:44", "gate_close_time": "17:54", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5862", "next_dep_time": "18:19"}, {"train_no": "G5829", "origin": "福田", "destination": "香港西九龍", "arr_time": "18:07", "origin_dep_time": "17:53", "boarding_time": "17:52", "gate_close_time": "18:02", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "G5832", "next_dep_time": "18:49"}, {"train_no": "G381", "origin": "北京西", "destination": "香港西九龍", "arr_time": "18:12", "origin_dep_time": "10:00", "boarding_time": "17:57", "gate_close_time": "18:07", "status": "準點", "remark": "途經站點(待更新)", "platform": 5, "next_dep_train": "G5656", "next_dep_time": "18:32"}, {"train_no": "G925", "origin": "廈門", "destination": "香港西九龍", "arr_time": "18:17", "origin_dep_time": "14:10", "boarding_time": "18:02", "gate_close_time": "18:12", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G926", "next_dep_time": "18:37"}, {"train_no": "G6391", "origin": "汕頭", "destination": "香港西九龍", "arr_time": "18:22", "origin_dep_time": "15:41", "boarding_time": "18:07", "gate_close_time": "18:17", "status": "準點", "remark": "途經站點(待更新)", "platform": 9, "next_dep_train": "G5614", "next_dep_time": "18:43"}, {"train_no": "G6549", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "18:31", "origin_dep_time": "16:47", "boarding_time": "18:16", "gate_close_time": "18:26", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6550", "next_dep_time": "18:54"}, {"train_no": "G6513", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "18:36", "origin_dep_time": "17:36", "boarding_time": "18:21", "gate_close_time": "18:31", "status": "準點", "remark": "途經站點(待更新)", "platform": 7, "next_dep_train": "G6514", "next_dep_time": "19:00"}, {"train_no": "G5651", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "18:48", "origin_dep_time": "18:30", "boarding_time": "18:33", "gate_close_time": "18:43", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5652", "next_dep_time": "19:13"}, {"train_no": "G6585", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "18:53", "origin_dep_time": "17:47", "boarding_time": "18:38", "gate_close_time": "18:48", "status": "準點", "remark": "途經站點(待更新)", "platform": 13, "next_dep_train": "G6588", "next_dep_time": "19:43"}, {"train_no": "G917", "origin": "成都東", "destination": "香港西九龍", "arr_time": "18:59", "origin_dep_time": "10:41", "boarding_time": "18:44", "gate_close_time": "18:54", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6398", "next_dep_time": "19:20"}, {"train_no": "G5861", "origin": "福田", "destination": "香港西九龍", "arr_time": "19:07", "origin_dep_time": "18:53", "boarding_time": "18:52", "gate_close_time": "19:02", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "0G5862", "next_dep_time": "20:33"}, {"train_no": "G5831", "origin": "福田", "destination": "香港西九龍", "arr_time": "19:34", "origin_dep_time": "19:20", "boarding_time": "19:19", "gate_close_time": "19:29", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5824", "next_dep_time": "19:54"}, {"train_no": "G6569", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "19:42", "origin_dep_time": "17:47", "boarding_time": "19:27", "gate_close_time": "19:37", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G5658", "next_dep_time": "20:05"}, {"train_no": "G923", "origin": "福州", "destination": "香港西九龍", "arr_time": "19:48", "origin_dep_time": "14:38", "boarding_time": "19:33", "gate_close_time": "19:43", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G5612", "next_dep_time": "20:11"}, {"train_no": "G6047", "origin": "湛江西", "destination": "香港西九龍", "arr_time": "19:59", "origin_dep_time": "15:40", "boarding_time": "19:44", "gate_close_time": "19:54", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G5618", "next_dep_time": "20:20"}, {"train_no": "G5653", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "20:19", "origin_dep_time": "19:55", "boarding_time": "20:04", "gate_close_time": "20:14", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5654", "next_dep_time": "20:39"}, {"train_no": "G387", "origin": "武漢", "destination": "香港西九龍", "arr_time": "20:32", "origin_dep_time": "16:02", "boarding_time": "20:17", "gate_close_time": "20:27", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G5670", "next_dep_time": "20:52"}, {"train_no": "G6531", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "20:38", "origin_dep_time": "19:37", "boarding_time": "20:23", "gate_close_time": "20:33", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6532", "next_dep_time": "20:57"}, {"train_no": "G6561", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "20:44", "origin_dep_time": "18:50", "boarding_time": "20:29", "gate_close_time": "20:39", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6564", "next_dep_time": "21:02"}, {"train_no": "G5823", "origin": "福田", "destination": "香港西九龍", "arr_time": "20:50", "origin_dep_time": "20:35", "boarding_time": "20:35", "gate_close_time": "20:45", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "G5826", "next_dep_time": "21:12"}, {"train_no": "G913", "origin": "西安北", "destination": "香港西九龍", "arr_time": "21:22", "origin_dep_time": "11:02", "boarding_time": "21:07", "gate_close_time": "21:17", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G5660", "next_dep_time": "21:44"}, {"train_no": "G6509", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "21:41", "origin_dep_time": "20:35", "boarding_time": "21:26", "gate_close_time": "21:36", "status": "準點", "remark": "途經站點(待更新)", "platform": 5, "next_dep_train": "G5604", "next_dep_time": "22:02"}, {"train_no": "G5655", "origin": "深圳北", "destination": "香港西九龍", "arr_time": "21:46", "origin_dep_time": "21:18", "boarding_time": "21:31", "gate_close_time": "21:41", "status": "準點", "remark": "途經站點(待更新)", "platform": 17, "next_dep_train": "0G5654", "next_dep_time": "22:31"}, {"train_no": "G6079", "origin": "張家界西", "destination": "香港西九龍", "arr_time": "21:51", "origin_dep_time": "15:10", "boarding_time": "21:36", "gate_close_time": "21:46", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G6502", "next_dep_time": "22:11"}, {"train_no": "G901", "origin": "上海虹橋", "destination": "香港西九龍", "arr_time": "21:56", "origin_dep_time": "13:50", "boarding_time": "21:41", "gate_close_time": "21:51", "status": "準點", "remark": "途經站點(待更新)", "platform": 8, "next_dep_train": "G6504", "next_dep_time": "22:37"}, {"train_no": "G903", "origin": "天津西", "destination": "香港西九龍", "arr_time": "22:01", "origin_dep_time": "11:05", "boarding_time": "21:46", "gate_close_time": "21:56", "status": "準點", "remark": "途經站點(待更新)", "platform": 6, "next_dep_train": "G6506", "next_dep_time": "22:26"}, {"train_no": "G5825", "origin": "福田", "destination": "香港西九龍", "arr_time": "22:07", "origin_dep_time": "21:52", "boarding_time": "21:52", "gate_close_time": "22:02", "status": "準點", "remark": "途經站點(待更新)", "platform": 13, "next_dep_train": "G9800", "next_dep_time": "23:50"}, {"train_no": "G6563", "origin": "廣州東", "destination": "香港西九龍", "arr_time": "22:27", "origin_dep_time": "20:40", "boarding_time": "22:12", "gate_close_time": "22:22", "status": "準點", "remark": "途經站點(待更新)", "platform": 4, "next_dep_train": "G5608", "next_dep_time": "23:00"}, {"train_no": "G6587", "origin": "廣州南", "destination": "香港西九龍", "arr_time": "22:33", "origin_dep_time": "21:28", "boarding_time": "22:18", "gate_close_time": "22:28", "status": "準點", "remark": "途經站點(待更新)", "platform": 12, "next_dep_train": "0G6588", "next_dep_time": "23:25"}]};
+    /* 未套用任何 delay 嘅原始資料；雲端／匯入 delay 每次由呢度重新計，
+       所以 delay 取消／清除後會自動還原表定時間。 */
+    const PRISTINE_DATA = JSON.parse(JSON.stringify(fallbackData));
+
+    // 2026-12-23 delay overrides: ETA/ETD replace the scheduled times, so
+    // sorting, filtering, boarding/gate-close timing and status all follow
+    // the revised times. Empty at start of day; 2026-12-20 delays cleared.
+    const DELAY_OVERRIDES = { arrivals: {}, departures: {} };
+
+    function shiftTime(tStr, deltaMin) {
+      const m = String(tStr || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return tStr;
+      const total = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + deltaMin;
+      return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+    }
+
+    function applyBuiltInDelayOverrides(data) {
+      (data.departures || []).forEach(row => {
+        const o = DELAY_OVERRIDES.departures[row.train_no];
+        if (!o) return;
+        if (o.etd) {
+          row.scheduled_dep_time = row.dep_time;
+          row.dep_time = o.etd;
+          row.etd = o.etd;
+          row.delayed = true;
+          row.boarding_time = shiftTime(o.etd, -15);
+          row.gate_close_time = shiftTime(o.etd, -5);
+        }
+        if (o.platform != null) row.platform = o.platform;
+        if (o.gate) row.gate = o.gate;
+      });
+      (data.arrivals || []).forEach(row => {
+        const o = DELAY_OVERRIDES.arrivals[row.train_no];
+        if (!o) return;
+        if (o.eta) {
+          row.scheduled_arr_time = row.arr_time;
+          row.arr_time = o.eta;
+          row.eta = o.eta;
+          row.delayed = true;
+        }
+        if (o.next_dep_time) {
+          row.next_dep_time = o.next_dep_time;
+          row.boarding_time = shiftTime(o.next_dep_time, -15);
+          row.gate_close_time = shiftTime(o.next_dep_time, -5);
+        }
+        if (o.platform != null) row.platform = o.platform;
+      });
+    }
+    applyBuiltInDelayOverrides(fallbackData);
+
+
+    /* ============================================================
+       雲端 delay／轉台同步 + 離線匯入更新（File 2）
+       - 線上版（http/https）：每分鐘先 fetch Worker delays.json，
+         係今日版先套用；唔係今日／連唔到先 fallback 同站相對
+         delays.json（/file2 相對解析去 /delays.json）。
+       - 下載／離線版（file://）：唔 fetch、唔報錯，用「匯入更新」入
+         File 1 更新包或者 delays.json。
+       - 權威語意：成功拎到今日雲端版（包括空 delays）之後，雲端
+         係權威，內置 DELAY_OVERRIDES 唔再套用，免已清除嘅 delay
+         復活；拎唔到／唔係今日／離線先用內置做後備。兩邊都連唔到
+         或者格式壞就保留上次結果，唔彈錯。
+       - 本地匯入逐欄（eta／etd／platform）覆蓋雲端。
+       - platform／track 成組轉股：到達月台、出發月台、閘口一齊跟
+         新股道（語意同 File 1 TRACK_PLATFORMS 一致）。
+       ============================================================ */
+    const F2_CLOUD_DELAYS_URL = "https://delay-sync.sai-gau-lung.workers.dev/delays.json";
+    const F2_FALLBACK_DELAYS_URL = "delays.json";
+    const F2_LS_KEY = "hsrFile2ImportV1";
+
+    /* F2CLOUD-LOGIC-START (pure logic, no DOM — extracted by Node tests) */
+    function f2TodayStr(now) {
+      now = now || new Date();
+      return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") +
+        "-" + String(now.getDate()).padStart(2, "0");
+    }
+    function f2NormTrain(v) {
+      if (typeof v !== "string") return null;
+      var m = v.trim().toUpperCase().match(/^(0G|0J|DJ|G)\d{3,4}$/);
+      return m ? m[0] : null;
+    }
+    function f2NormTime(v) {
+      if (typeof v !== "string") return null;
+      var m = v.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return null;
+      var hh = +m[1], mm = +m[2];
+      if (hh > 27 || mm > 59) return null;
+      return String(hh).padStart(2, "0") + ":" + m[2];
+    }
+    function f2ShiftTime(tStr, deltaMin) {
+      var t = f2NormTime(tStr);
+      if (!t) return tStr;
+      var total = (+t.slice(0, 2)) * 60 + (+t.slice(3, 5)) + deltaMin;
+      total = ((total % 1440) + 1440) % 1440;
+      return String(Math.floor(total / 60)).padStart(2, "0") + ":" +
+        String(total % 60).padStart(2, "0");
+    }
+    /* 股道→[到達月台, 出發月台]，同 File 1 一致：長台到出同台；
+       西班牙式 10道到12／出11、11道到13／出14、12道到16／出15、
+       13道到17／出18。每個月台只屬一條股道，入任一邊推到成組。 */
+    var F2_TRACK_PLATFORMS = {
+      "4": [4, 4], "5": [5, 5], "6": [6, 6], "7": [7, 7],
+      "8": [8, 8], "9": [9, 9], "10": [12, 11], "11": [13, 14],
+      "12": [16, 15], "13": [17, 18]
+    };
+    var F2_PLATFORM_TO_TRACK = {};
+    Object.keys(F2_TRACK_PLATFORMS).forEach(function (track) {
+      F2_TRACK_PLATFORMS[track].forEach(function (plat) {
+        F2_PLATFORM_TO_TRACK[String(plat)] = track;
+      });
+    });
+    /* 新月台正規化：接受 6、"6"、"P6"、"6號月台"；1–3、10、19+ 回 null */
+    function f2NormPlatform(v) {
+      if (v == null) return null;
+      var m = String(v).trim().match(/^[Pp]?\s*(\d{1,2})\s*(?:號?月台|台)?$/);
+      if (!m) return null;
+      return F2_PLATFORM_TO_TRACK[m[1]] ? m[1] : null;
+    }
+    /* 新股道正規化（track alias）：接受 11、"11"、"11道"；有效 4–13 */
+    function f2NormTrack(v) {
+      if (v == null) return null;
+      var m = String(v).trim().match(/^(?:track\s*)?(\d{1,2})\s*(?:道|股道)?$/i);
+      if (!m) return null;
+      return F2_TRACK_PLATFORMS[m[1]] ? m[1] : null;
+    }
+    /* 一條 entry 嘅轉台資料；platform 優先過 track；冇／唔有效回 null */
+    function f2PlatformChangeOf(entry) {
+      if (!entry) return null;
+      var plat = f2NormPlatform(entry.platform);
+      if (plat) {
+        var track = F2_PLATFORM_TO_TRACK[plat];
+        return { platform: +plat, track: track,
+                 arrPlatform: F2_TRACK_PLATFORMS[track][0],
+                 depPlatform: F2_TRACK_PLATFORMS[track][1], viaTrack: false };
+      }
+      var tr = f2NormTrack(entry.track);
+      if (tr) {
+        return { platform: F2_TRACK_PLATFORMS[tr][1], track: tr,
+                 arrPlatform: F2_TRACK_PLATFORMS[tr][0],
+                 depPlatform: F2_TRACK_PLATFORMS[tr][1], viaTrack: true };
+      }
+      return null;
+    }
+    /* 閘口推導：只用今日數據證實嘅 pattern，未證實組合回「待查閱」
+       （formatBilingualGate 已支援顯示待查閱／TBA），唔發明。
+       P4 8卡3A4A／16卡3A3B4A4B；P5/6 8卡5A6A／16卡5A5B6A6B；
+       P7/8 8卡7A8A／16卡7A7B8A8B；P9 8卡9A；P11 11A11B；
+       P14 14A14B；P18 18A18B。P15、P9 16卡等未證實→待查閱。 */
+    function f2GateFor(depPlatform, cars) {
+      var p = +depPlatform, c = +cars;
+      if (p === 4) return c === 8 ? "3A4A" : c === 16 ? "3A3B4A4B" : "待查閱";
+      if (p === 5 || p === 6) return c === 8 ? "5A6A" : c === 16 ? "5A5B6A6B" : "待查閱";
+      if (p === 7 || p === 8) return c === 8 ? "7A8A" : c === 16 ? "7A7B8A8B" : "待查閱";
+      if (p === 9) return c === 8 ? "9A" : "待查閱";
+      if (p === 11) return "11A11B";
+      if (p === 14) return "14A14B";
+      if (p === 18) return "18A18B";
+      return "待查閱";
+    }
+    /* 邊啲車次認得：出發行、到達行、同到達行嘅 next_dep_train（配對出發） */
+    function f2KnownTrains(data) {
+      var dep = {}, arr = {}, nextDep = {};
+      (data.departures || []).forEach(function (r) { dep[r.train_no] = true; });
+      (data.arrivals || []).forEach(function (r) {
+        arr[r.train_no] = true;
+        if (r.next_dep_train) nextDep[r.next_dep_train] = true;
+      });
+      return { dep: dep, arr: arr, nextDep: nextDep };
+    }
+    /* 清洗一份 delays {train:{eta,etd,platform,track}}：格式唔啱／唔識
+       車次／用唔著欄位一律剔走並記錄原因（匯入預覽顯示）。 */
+    function f2CleanDelays(raw, known) {
+      var delays = {}, ignored = [];
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return { delays: delays, ignored: [{ train: "?", reason: "delays 唔係物件" }] };
+      }
+      Object.keys(raw).forEach(function (key) {
+        var train = f2NormTrain(key);
+        if (!train) { ignored.push({ train: String(key), reason: "車次格式唔啱" }); return; }
+        if (!known.dep[train] && !known.arr[train] && !known.nextDep[train]) {
+          ignored.push({ train: train, reason: "唔喺今日班次入面" }); return;
+        }
+        var src = raw[key];
+        if (!src || typeof src !== "object" || Array.isArray(src)) {
+          ignored.push({ train: train, reason: "entry 唔係物件" }); return;
+        }
+        var out = {};
+        Object.keys(src).forEach(function (k) {
+          if (k !== "eta" && k !== "etd" && k !== "platform" && k !== "track") {
+            ignored.push({ train: train, reason: "用唔著欄位 " + k });
+          }
+        });
+        if (src.eta != null && src.eta !== "") {
+          var eta = f2NormTime(src.eta);
+          if (!eta) ignored.push({ train: train, reason: "ETA 格式唔啱：" + String(src.eta) });
+          else if (!known.arr[train]) ignored.push({ train: train, reason: "ETA 用唔著（唔係到達車次）" });
+          else out.eta = eta;
+        }
+        if (src.etd != null && src.etd !== "") {
+          var etd = f2NormTime(src.etd);
+          if (!etd) ignored.push({ train: train, reason: "ETD 格式唔啱：" + String(src.etd) });
+          else if (!known.dep[train] && !known.nextDep[train]) {
+            ignored.push({ train: train, reason: "ETD 用唔著（唔係出發車次）" });
+          } else out.etd = etd;
+        }
+        var hasPlat = src.platform != null && src.platform !== "";
+        var hasTrack = src.track != null && src.track !== "";
+        var plat = hasPlat ? f2NormPlatform(src.platform) : null;
+        if (hasPlat && !plat) {
+          ignored.push({ train: train, reason: "月台唔啱：" + String(src.platform) + "（有效 P4–P9、P11–P18，冇 P10）" });
+        }
+        if (plat) {
+          out.platform = plat;
+          if (hasTrack) ignored.push({ train: train, reason: "track 被 platform 覆蓋" });
+        } else if (hasTrack) {
+          var tr = f2NormTrack(src.track);
+          if (!tr) ignored.push({ train: train, reason: "股道唔啱：" + String(src.track) + "（有效 4–13 道）" });
+          else out.track = tr;
+        }
+        if (out.eta || out.etd || out.platform || out.track) delays[train] = out;
+      });
+      return { delays: delays, ignored: ignored };
+    }
+    /* 解析匯入檔案內容：File 1 更新包 或者 delays.json 格式 */
+    function f2ParseImport(obj, todayStr) {
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+        return { ok: false, error: "檔案內容唔係 JSON 物件。" };
+      }
+      if (obj.kind === "hsr-import-package" && obj.state && typeof obj.state === "object") {
+        var st = obj.state;
+        var extra = ["groups", "chief", "wek", "wch", "wheelchair"].filter(function (k) { return st[k]; });
+        return {
+          ok: true, source: "package",
+          date: (typeof st.date === "string" && st.date) || null,
+          exportedAt: obj.exportedAt || st.appliedAt || null,
+          delays: (st.delays && typeof st.delays === "object" && !Array.isArray(st.delays)) ? st.delays : {},
+          extraFields: extra,
+          dateWarning: !!(st.date && todayStr && st.date !== todayStr)
+        };
+      }
+      if (obj.delays && typeof obj.delays === "object" && !Array.isArray(obj.delays)) {
+        return {
+          ok: true, source: "delays",
+          date: (typeof obj.date === "string" && obj.date) || null,
+          exportedAt: obj.updated_at || null,
+          delays: obj.delays, extraFields: [],
+          dateWarning: !!(obj.date && todayStr && obj.date !== todayStr)
+        };
+      }
+      return { ok: false, error: "認唔到呢個 JSON 格式（要 File 1 更新包或者 delays.json 格式）。" };
+    }
+    /* 一份雲端 payload 嘅結果：
+       today = 格式啱又係今日（權威，包括空 delays）；
+       stale = 格式啱但唔係今日／冇日期（唔套用，試 fallback）；
+       fail  = 格式壞（保留上次結果） */
+    function f2CloudResult(data, todayStr, known) {
+      if (!data || typeof data !== "object" || Array.isArray(data) ||
+          !data.delays || typeof data.delays !== "object" || Array.isArray(data.delays)) {
+        return { kind: "fail" };
+      }
+      if (data.date !== todayStr) return { kind: "stale" };
+      return { kind: "today", delays: f2CleanDelays(data.delays, known).delays };
+    }
+    function f2CloudClean(data, todayStr, known) {
+      var r = f2CloudResult(data, todayStr, known);
+      return r.kind === "today" ? r.delays : null;
+    }
+    /* 合併 Worker＋同站 fallback 兩次結果決定雲端狀態：
+       任一邊今日版→嗰邊權威（Worker 優先）；
+       冇今日版但至少一邊成功回應唔係今日→雲端唔權威，用內置後備；
+       兩邊都連唔到／格式壞→保留上次（prev）。 */
+    function f2ResolveCloud(prev, worker, fallback) {
+      if (worker && worker.kind === "today") {
+        return { authoritative: true, delays: worker.delays, source: "Worker" };
+      }
+      if (fallback && fallback.kind === "today") {
+        return { authoritative: true, delays: fallback.delays, source: "同站 delays.json" };
+      }
+      if ((worker && worker.kind === "stale") || (fallback && fallback.kind === "stale")) {
+        return { authoritative: false, delays: {}, source: "" };
+      }
+      return { authoritative: !!(prev && prev.authoritative),
+               delays: (prev && prev.delays) || {}, source: (prev && prev.source) || "" };
+    }
+    /* 由原始資料重新計：
+       - cloudAuthoritative 時唔套內置 overrides（雲端清除唔復活）；
+         否則內置做底。
+       - eta/etd：雲端先、本地匯入逐欄覆蓋。
+       - 轉台成組：本地優先過雲端；同一來源兩邊都有時出發車次優先。 */
+    function f2ComputeData(pristine, builtInFn, cloudDelays, localDelays, cloudAuthoritative) {
+      var data = JSON.parse(JSON.stringify(pristine));
+      if (!cloudAuthoritative && builtInFn) builtInFn(data);
+      var eff = {};
+      [cloudDelays, localDelays].forEach(function (src) {
+        if (!src) return;
+        Object.keys(src).forEach(function (train) {
+          eff[train] = eff[train] || {};
+          if (src[train].eta) eff[train].eta = src[train].eta;
+          if (src[train].etd) eff[train].etd = src[train].etd;
+        });
+      });
+      (data.arrivals || []).forEach(function (row) {
+        var d = eff[row.train_no];
+        if (d && d.eta) {
+          if (!row.scheduled_arr_time) row.scheduled_arr_time = row.arr_time;
+          row.arr_time = d.eta; row.eta = d.eta; row.delayed = true;
+        }
+        /* 配對出發 delay：更新到達行嘅 next_dep_time／開檢時間，令「已到達」
+           狀態跟新時間；到達本身冇 delay 唔會標延誤。 */
+        var nd = row.next_dep_train ? eff[row.next_dep_train] : null;
+        if (nd && nd.etd) {
+          row.next_dep_time = nd.etd;
+          row.boarding_time = f2ShiftTime(nd.etd, -15);
+          row.gate_close_time = f2ShiftTime(nd.etd, -5);
+        }
+      });
+      (data.departures || []).forEach(function (row) {
+        var d = eff[row.train_no];
+        if (d && d.etd) {
+          if (!row.scheduled_dep_time) row.scheduled_dep_time = row.dep_time;
+          row.dep_time = d.etd; row.etd = d.etd; row.delayed = true;
+          row.boarding_time = f2ShiftTime(d.etd, -15);
+          row.gate_close_time = f2ShiftTime(d.etd, -5);
+        }
+      });
+      /* ---- 轉台成組套用 ---- */
+      var pristineArr = {}, pristineDep = {}, depByTrain = {};
+      (pristine.arrivals || []).forEach(function (r) { pristineArr[r.train_no] = r; });
+      (pristine.departures || []).forEach(function (r) { pristineDep[r.train_no] = r; });
+      (data.departures || []).forEach(function (r) { depByTrain[r.train_no] = r; });
+      var groups = [], pairedDep = {};
+      (data.arrivals || []).forEach(function (arrRow) {
+        groups.push({ arrRow: arrRow, arrTrain: arrRow.train_no,
+                      depTrain: arrRow.next_dep_train || null,
+                      depRow: arrRow.next_dep_train ? (depByTrain[arrRow.next_dep_train] || null) : null });
+        if (arrRow.next_dep_train) pairedDep[arrRow.next_dep_train] = true;
+      });
+      (data.departures || []).forEach(function (depRow) {
+        if (!pairedDep[depRow.train_no]) {
+          groups.push({ arrRow: null, arrTrain: null,
+                        depTrain: depRow.train_no, depRow: depRow });
+        }
+      });
+      groups.forEach(function (g) {
+        var candidates = [
+          localDelays && g.depTrain ? localDelays[g.depTrain] : null,
+          localDelays && g.arrTrain ? localDelays[g.arrTrain] : null,
+          cloudDelays && g.depTrain ? cloudDelays[g.depTrain] : null,
+          cloudDelays && g.arrTrain ? cloudDelays[g.arrTrain] : null
+        ];
+        var change = null;
+        for (var i = 0; i < candidates.length && !change; i++) {
+          change = f2PlatformChangeOf(candidates[i]);
+        }
+        if (!change) return;
+        var pArr = g.arrTrain ? pristineArr[g.arrTrain] : null;
+        var pDep = g.depTrain ? pristineDep[g.depTrain] : null;
+        var changed = !!((g.arrRow && pArr && change.arrPlatform !== pArr.platform) ||
+                         (g.depRow && pDep && change.depPlatform !== pDep.platform));
+        if (g.arrRow) {
+          g.arrRow.platform = change.arrPlatform;
+          if (changed && pArr) {
+            g.arrRow.platform_changed = true;
+            g.arrRow.scheduled_platform = pArr.platform;
+          } else {
+            delete g.arrRow.platform_changed;
+            delete g.arrRow.scheduled_platform;
+          }
+        }
+        if (g.depRow) {
+          g.depRow.platform = change.depPlatform;
+          var pristineTrack = pDep ? F2_PLATFORM_TO_TRACK[String(pDep.platform)] : null;
+          /* 入返原股道＝取消轉台：還原原閘口，唔重新推導（免未證實
+             pattern 將原閘口變待查閱）；轉去新股道先跟 pattern 推，
+             推唔到就待查閱。 */
+          g.depRow.gate = (pDep && pristineTrack === change.track)
+            ? pDep.gate : f2GateFor(change.depPlatform, g.depRow.cars);
+          if (changed && pDep) {
+            g.depRow.platform_changed = true;
+            g.depRow.scheduled_platform = pDep.platform;
+            g.depRow.scheduled_gate = pDep.gate;
+          } else {
+            delete g.depRow.platform_changed;
+            delete g.depRow.scheduled_platform;
+            delete g.depRow.scheduled_gate;
+          }
+        }
+      });
+      return data;
+    }
+    /* F2CLOUD-LOGIC-END */
+
+    var f2Known = f2KnownTrains(PRISTINE_DATA);
+    var f2CloudDelays = {};
+    var f2CloudAuthoritative = false;
+    var f2CloudSource = "";
+    var f2CloudJson = "";
+    var f2CloudInfo = "";
+    var f2LocalDelays = {};
+    var f2LocalInfo = "";
+    var f2Pending = null; /* 待確認嘅匯入預覽 */
+    var f2FetchInFlight = false;
+
+    function f2Esc(v) {
+      return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+    function f2DelayListHtml(delays) {
+      var trains = Object.keys(delays).sort();
+      if (!trains.length) return "（冇 delay／轉台）";
+      return trains.map(function (t) {
+        var d = delays[t], parts = [];
+        if (d.eta) parts.push("ETA " + d.eta);
+        if (d.etd) parts.push("ETD " + d.etd);
+        var change = f2PlatformChangeOf(d);
+        if (change) {
+          parts.push((change.viaTrack ? "轉股道 " + change.track + " 道" : "轉台 P" + change.platform) +
+            "（到 P" + change.arrPlatform + "／出 P" + change.depPlatform + "）");
+        }
+        return "<b>" + f2Esc(t) + "</b> " + f2Esc(parts.join(" · "));
+      }).join("<br>");
+    }
+    function f2ApplyAll() {
+      var data = f2ComputeData(PRISTINE_DATA, applyBuiltInDelayOverrides,
+        f2CloudDelays, f2LocalDelays, f2CloudAuthoritative);
+      fallbackData.departures = data.departures;
+      fallbackData.arrivals = data.arrivals;
+      var note = document.getElementById("f2-sync-note");
+      if (note) {
+        var bits = [];
+        if (f2CloudAuthoritative && Object.keys(f2CloudDelays).length) {
+          bits.push("雲端 delay／轉台 " + Object.keys(f2CloudDelays).length + " 班");
+        }
+        if (Object.keys(f2LocalDelays).length) {
+          bits.push("匯入 delay／轉台 " + Object.keys(f2LocalDelays).length + " 班");
+        }
+        note.textContent = bits.length ? "· " + bits.join(" · ") : "";
+      }
+      try { renderTable(cachedData || fallbackData); } catch (e) { /* 首屏未 ready 時下秒 updateClock 會 render */ }
+      f2RenderState();
+    }
+    function f2RenderState() {
+      var el = document.getElementById("f2State");
+      if (!el) return;
+      var lines = [];
+      lines.push(f2CloudInfo || (/^https?:$/.test(window.location.protocol)
+        ? "雲端 delay／轉台：同步緊…（未拎到今日版之前用內置 delay 後備）"
+        : "離線版：唔會自動同步雲端 delay／轉台，用內置 delay 後備。"));
+      lines.push(Object.keys(f2LocalDelays).length
+        ? "本地匯入：" + Object.keys(f2LocalDelays).length + " 班" + (f2LocalInfo ? "（" + f2LocalInfo + "）" : "") + "，逐欄覆蓋雲端同一班次。"
+        : "本地匯入：未有。");
+      el.innerHTML = lines.map(f2Esc).join("<br>");
+      var rb = document.getElementById("f2RestoreBtn");
+      if (rb) rb.hidden = !Object.keys(f2LocalDelays).length;
+    }
+
+    /* 本地匯入：存 localStorage，只限匯入當日，翌日自動清除 */
+    function f2LoadLocal() {
+      try {
+        var raw = window.localStorage.getItem(F2_LS_KEY);
+        if (!raw) return;
+        var saved = JSON.parse(raw);
+        if (!saved || saved.importedDate !== f2TodayStr()) {
+          window.localStorage.removeItem(F2_LS_KEY);
+          return;
+        }
+        f2LocalDelays = f2CleanDelays(saved.delays || {}, f2Known).delays;
+        f2LocalInfo = saved.importedAt || "";
+      } catch (e) { f2LocalDelays = {}; }
+    }
+    function f2SaveLocal() {
+      try {
+        if (Object.keys(f2LocalDelays).length) {
+          window.localStorage.setItem(F2_LS_KEY, JSON.stringify({
+            v: 1, importedDate: f2TodayStr(), importedAt: f2LocalInfo, delays: f2LocalDelays
+          }));
+        } else {
+          window.localStorage.removeItem(F2_LS_KEY);
+        }
+      } catch (e) { /* localStorage 唔可用（例如私密模式）就只限今次開啟 */ }
+    }
+
+    /* 雲端同步：先 Worker、唔係今日／連唔到先同站 fallback；
+       兩邊都失敗靜默保留上次結果，唔彈錯。 */
+    function f2FetchOne(url) {
+      return fetch(url + "?ts=" + Date.now(), { cache: "no-store" })
+        .then(function (resp) {
+          if (!resp.ok) throw new Error("http " + resp.status);
+          return resp.json();
+        })
+        .then(function (data) { return f2CloudResult(data, f2TodayStr(), f2Known); })
+        .catch(function () { return { kind: "fail" }; });
+    }
+    function f2FetchCloud() {
+      if (!/^https?:$/.test(window.location.protocol)) return;
+      if (typeof fetch === "undefined" || f2FetchInFlight) return;
+      f2FetchInFlight = true;
+      f2FetchOne(F2_CLOUD_DELAYS_URL).then(function (worker) {
+        if (worker.kind === "today") return { worker: worker, fallback: null };
+        return f2FetchOne(F2_FALLBACK_DELAYS_URL).then(function (fallback) {
+          return { worker: worker, fallback: fallback };
+        });
+      }).then(function (r) {
+        f2FetchInFlight = false;
+        var prev = { authoritative: f2CloudAuthoritative, delays: f2CloudDelays, source: f2CloudSource };
+        var next = f2ResolveCloud(prev, r.worker, r.fallback);
+        var now = new Date();
+        var hhmm = String(now.getHours()).padStart(2, "0") + ":" +
+          String(now.getMinutes()).padStart(2, "0");
+        if (next.authoritative) {
+          f2CloudInfo = "雲端 delay／轉台已同步 " + hhmm + "（" + next.source + "，" +
+            Object.keys(next.delays).length + " 班）";
+        } else if (r.worker.kind === "stale" || (r.fallback && r.fallback.kind === "stale")) {
+          f2CloudInfo = "雲端未有今日版（" + hhmm + " 檢查），用內置 delay 後備。";
+        }
+        var json = JSON.stringify([next.authoritative, next.delays]);
+        if (json !== f2CloudJson) {
+          f2CloudJson = json;
+          f2CloudAuthoritative = next.authoritative;
+          f2CloudDelays = next.delays;
+          f2CloudSource = next.source;
+          f2ApplyAll();
+        } else {
+          f2RenderState();
+        }
+      }).catch(function () { f2FetchInFlight = false; });
+    }
+
+    /* 匯入 UI：揀檔 -> 預覽 -> 明確確認先套用 */
+    function f2HandleFile(file) {
+      var msg = document.getElementById("f2Msg");
+      var preview = document.getElementById("f2Preview");
+      var applyBtn = document.getElementById("f2ApplyBtn");
+      f2Pending = null;
+      applyBtn.hidden = true;
+      preview.hidden = true;
+      msg.innerHTML = "";
+      if (!file) return;
+      file.text().then(function (text) {
+        var obj;
+        try { obj = JSON.parse(text); }
+        catch (e) {
+          msg.innerHTML = '<span class="f2-err">❌ ' + f2Esc(file.name) + " 唔係有效 JSON，冇套用任何嘢。</span>";
+          return;
+        }
+        var parsed = f2ParseImport(obj, f2TodayStr());
+        if (!parsed.ok) {
+          msg.innerHTML = '<span class="f2-err">❌ ' + f2Esc(parsed.error) + "冇套用任何嘢。</span>";
+          return;
+        }
+        var cleaned = f2CleanDelays(parsed.delays, f2Known);
+        f2Pending = { delays: cleaned.delays, fileName: file.name };
+        var head = (parsed.source === "package" ? "File 1 更新包" : "delays.json") +
+          "：" + file.name +
+          (parsed.date ? "（日期 " + parsed.date + "）" : "") +
+          (parsed.exportedAt ? "（匯出 " + parsed.exportedAt + "）" : "");
+        var html = f2Esc(head) + "<br>" + f2DelayListHtml(cleaned.delays);
+        if (parsed.extraFields.length) {
+          html += '<br><span class="f2-warn">更新包仲有 ' + f2Esc(parsed.extraFields.join("、")) +
+            " 資料，File 2 冇呢啲欄位，唔會顯示。</span>";
+        }
+        if (cleaned.ignored.length) {
+          html += '<br><span class="f2-warn">已忽略：' + cleaned.ignored.map(function (i) {
+            return f2Esc(i.train) + "（" + f2Esc(i.reason) + "）";
+          }).join("、") + "</span>";
+        }
+        preview.innerHTML = html;
+        preview.hidden = false;
+        if (parsed.dateWarning) {
+          msg.innerHTML = '<span class="f2-warn">⚠️ 呢份檔案日期唔係今日（' + f2Esc(parsed.date) +
+            "），delay／轉台可能已經過期。確認無誤先好撳「確認套用」。</span>";
+        } else if (!Object.keys(cleaned.delays).length) {
+          msg.innerHTML = '<span class="f2-warn">⚠️ 呢份檔案冇可用嘅 delay／轉台；確認套用會清除現有本地匯入。</span>';
+        } else {
+          msg.innerHTML = "預覽如上，撳「確認套用」先會生效，會逐欄覆蓋雲端同一班次。";
+        }
+        applyBtn.hidden = false;
+      }).catch(function () {
+        msg.innerHTML = '<span class="f2-err">❌ 讀唔到呢個檔案，冇套用任何嘢。</span>';
+      });
+    }
+    (function f2Init() {
+      f2LoadLocal();
+      if (Object.keys(f2LocalDelays).length) f2ApplyAll(); else f2RenderState();
+      var overlay = document.getElementById("f2Overlay");
+      var fileInput = document.getElementById("f2File");
+      document.getElementById("f2ImpBtn").addEventListener("click", function () {
+        overlay.hidden = false;
+        f2RenderState();
+      });
+      document.getElementById("f2CloseBtn").addEventListener("click", function () { overlay.hidden = true; });
+      overlay.addEventListener("click", function (e) { if (e.target === overlay) overlay.hidden = true; });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !overlay.hidden) overlay.hidden = true;
+      });
+      document.getElementById("f2PickBtn").addEventListener("click", function () { fileInput.click(); });
+      fileInput.addEventListener("change", function () {
+        f2HandleFile(fileInput.files && fileInput.files[0]);
+        fileInput.value = "";
+      });
+      document.getElementById("f2ApplyBtn").addEventListener("click", function () {
+        if (!f2Pending) return;
+        f2LocalDelays = f2Pending.delays;
+        var now = new Date();
+        f2LocalInfo = f2Pending.fileName + " · " +
+          String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0") + " 匯入";
+        f2Pending = null;
+        document.getElementById("f2ApplyBtn").hidden = true;
+        document.getElementById("f2Preview").hidden = true;
+        document.getElementById("f2Msg").innerHTML =
+          '<span class="f2-ok">✅ 已套用本地匯入 delay／轉台（只限今日，撳「還原」可清除）。</span>';
+        f2SaveLocal();
+        f2ApplyAll();
+      });
+      var restoreArmed = false;
+      document.getElementById("f2RestoreBtn").addEventListener("click", function () {
+        var btn = document.getElementById("f2RestoreBtn");
+        if (!restoreArmed) {
+          restoreArmed = true;
+          btn.textContent = "再撳一次確認還原";
+          document.getElementById("f2Msg").innerHTML =
+            '<span class="f2-warn">⚠️ 還原會清除本地匯入 delay／轉台，返去雲端（今日版權威）／內置數據。</span>';
+          setTimeout(function () { restoreArmed = false; btn.textContent = "還原（清除匯入）"; }, 4000);
+          return;
+        }
+        restoreArmed = false;
+        btn.textContent = "還原（清除匯入）";
+        f2LocalDelays = {};
+        f2LocalInfo = "";
+        f2SaveLocal();
+        document.getElementById("f2Msg").innerHTML =
+          '<span class="f2-ok">✅ 已還原，本地匯入 delay／轉台已清除。</span>';
+        f2ApplyAll();
+      });
+      f2FetchCloud();
+      setInterval(f2FetchCloud, 60000);
+    })();
+
+    function parseTimeToMinutes(tStr) {
+      if (!tStr || typeof tStr !== 'string') return null;
+      const m = tStr.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return null;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function getCurrentMinutes(now = new Date()) {
+      return now.getHours() * 60 + now.getMinutes();
+    }
+
+    function evaluateLiveStatus(row, timeField, nowMin) {
+      const depMin = parseTimeToMinutes(row[timeField]);
+      const boardMin = parseTimeToMinutes(row.boarding_time);
+      const closeMin = parseTimeToMinutes(row.gate_close_time);
+
+      if (depMin !== null && nowMin >= depMin && timeField !== 'arr_time') {
+        return { label: '已開出', cssClass: 'status-info' };
+      }
+      if (row.delayed) {
+        return { label: '延誤', cssClass: 'status-err' };
+      }
+      if (row.train_no === 'G9800') {
+        if (closeMin !== null && nowMin >= closeMin) return { label: '交接', cssClass: 'status-err' };
+        if (boardMin !== null && nowMin >= boardMin) return { label: '登車中', cssClass: 'status-warn blink-yellow' };
+        return { label: '通勤', cssClass: 'status-ok' };
+      }
+      if (closeMin !== null && nowMin >= closeMin) {
+        return { label: '已停檢', cssClass: 'status-err' };
+      }
+      if (boardMin !== null && nowMin >= boardMin) {
+        return { label: '檢票中', cssClass: 'status-warn blink-yellow' };
+      }
+      return { label: '準點', cssClass: 'status-ok' };
+    }
+
+    function prepareTenTrains(list, timeField, nowMin) {
+      return (list || [])
+        .filter(row => {
+          const tMin = parseTimeToMinutes(row[timeField]);
+          if (timeField === 'arr_time') {
+            const nd = parseTimeToMinutes(row.next_dep_time);
+            return tMin === null || nowMin < (nd !== null ? nd : tMin + 3);
+          }
+          return tMin === null || tMin >= nowMin;
+        })
+        .sort((a, b) => {
+          const ta = parseTimeToMinutes(a[timeField]) ?? 9999;
+          const tb = parseTimeToMinutes(b[timeField]) ?? 9999;
+          return ta - tb;
+        })
+        .slice(0, 10)
+        .map(row => {
+          const st = evaluateLiveStatus(row, timeField, nowMin);
+          return {
+            ...row,
+            status: st.label,
+            _statusClass: st.cssClass,
+            remark: row.remark || '途經站點(待更新)'
+          };
+        });
+    }
+
+
+    const STATION_EN_MAP = {
+      '香港西九龍': 'Hong Kong West Kowloon',
+      '香港西九龍 (HK West Kowloon)': 'Hong Kong West Kowloon',
+      '深圳北': 'Shenzhenbei',
+      '福田': 'Futian',
+      '广州南': 'Guangzhounan',
+      '廣州南': 'Guangzhounan',
+      '广州东': 'Guangzhoudong',
+      '廣州東': 'Guangzhoudong',
+      '武汉': 'Wuhan',
+      '武漢': 'Wuhan',
+      '汕头': 'Shantou',
+      '汕頭': 'Shantou',
+      '张家界西': 'Zhangjiajiexi',
+      '張家界西': 'Zhangjiajiexi',
+      '福州': 'Fuzhou',
+      '西安北': 'Xi\'anbei',
+      '天津西': 'Tianjinxi',
+      '成都东': 'Chengdudong',
+      '成都東': 'Chengdudong',
+      '湛江西': 'Zhanjiangxi',
+      '昆明南': 'Kunmingnan',
+      '北京西': 'Beijingxi',
+      '上海虹桥': 'Shanghaihongqiao',
+      '上海虹橋': 'Shanghaihongqiao',
+      '重庆西': 'Chongqingxi',
+      '重慶西': 'Chongqingxi',
+      '厦门': 'Xiamen',
+      '廈門': 'Xiamen',
+      '南宁东': 'Nanningdong',
+      '南寧東': 'Nanningdong',
+      '肇庆东': 'Zhaoqingdong',
+      '肇慶東': 'Zhaoqingdong',
+      '长沙南': 'Changshanan',
+      '長沙南': 'Changshanan',
+      '梅州西': 'Meizhouxi',
+      '汕尾': 'Shanwei'
+    };
+
+    const STATUS_EN_MAP = {
+      '已開出': 'Departed',
+      '已停檢': 'Gate Closed',
+      '檢票中': 'Boarding',
+      '準點': 'On Time',
+      '準時': 'On Time',
+      '到達': 'Arrived',
+      '已到達': 'Arrived',
+      '登車中': 'Boarding',
+      '交接': 'Handover',
+      '通勤': 'Commuter',
+      '延誤': 'Delayed',
+      '取消': 'Cancelled'
+    };
+
+    const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    function formatBilingualStation(name) {
+      if (!name) return '-';
+      const clean = name.trim();
+      const en = STATION_EN_MAP[clean];
+      if (!en || en === clean) return `<div>${clean}</div>`;
+      return `<div>${clean}</div><div style="font-size:13px;color:#93c5fd;font-weight:500;">${en}</div>`;
+    }
+
+    function formatBilingualStatus(label) {
+      const en = STATUS_EN_MAP[label];
+      if (!en) return label;
+      return `<div>${label}</div><div style="font-size:12px;opacity:0.92;">${en}</div>`;
+    }
+
+    function formatBilingualGate(gate) {
+      if (!gate || gate === '-') return '-';
+      if (gate === '待查閱') return `<div>待查閱</div><div style="font-size:12px;color:#93c5fd;">TBA</div>`;
+      return gate;
+    }
+
+    function formatBilingualRemark(row) {
+      const remark = (row && row.remark) ? row.remark : '途經站點(待更新)';
+      if (remark === '途經站點(待更新)') {
+        return `<div>途經站點(待更新)</div><div style="font-size:12px;color:#94a3b8;">Intermediate stops (TBA)</div>`;
+      }
+      let en = 'Intermediate stops';
+      if (remark.startsWith('區間特急')) en = 'Rapid \u00b7 Non-stop';
+      else if (remark.startsWith('特急')) en = 'Ltd. Express \u00b7 Non-stop';
+      else if (remark.startsWith('直達')) en = 'Direct \u00b7 Non-stop';
+      return `<div>${remark}</div><div style="font-size:12px;color:#94a3b8;">${en}</div>`;
+    }
+
+    function applyBilingualChrome(now = new Date()) {
+      const h1 = document.querySelector('.station-title h1');
+      const sub = document.querySelector('.station-title p');
+      const btnDep = document.getElementById('btn-dep');
+      const btnArr = document.getElementById('btn-arr');
+      const footerLeft = document.querySelector('footer span:first-child');
+      const ruleDisplay = document.getElementById('rule-display');
+      const dateEl = document.getElementById('live-date');
+
+      document.title = '香港西九龍站 — 高鐵班次實時電子顯示屏 | HK West Kowloon Live Display';
+      if (h1) h1.textContent = '香港西九龍站 高鐵班次實時顯示屏';
+      if (sub) sub.textContent = 'HK West Kowloon Station — High Speed Rail Live Train Information Board';
+      if (btnDep) btnDep.textContent = '始發列車 Departures';
+      if (btnArr) btnArr.textContent = '終到列車 Arrivals';
+      if (footerLeft) {
+        footerLeft.textContent = '提示：請預留足夠時間辦理一地兩檢（預設提前 15 分鐘登車、5 分鐘關閘） | Notice: Allow time for Co-location clearance (Boarding 15m prior, gate closes 5m before).';
+      }
+      if (ruleDisplay) {
+        ruleDisplay.textContent = '中英雙語內嵌模式 Embedded Bilingual Mode · 離線／本機檔案可直接開啟';
+      }
+
+      if (dateEl) {
+        const days = ['日', '一', '二', '三', '四', '五', '六'];
+        const zhDate = `${now.getFullYear()}年${String(now.getMonth() + 1).padStart(2, '0')}月${String(now.getDate()).padStart(2, '0')}日 星期${days[now.getDay()]}`;
+        const enDate = `${WEEKDAYS_EN[now.getDay()]}, ${String(now.getDate()).padStart(2, '0')} ${MONTHS_EN[now.getMonth()]} ${now.getFullYear()}`;
+        dateEl.innerHTML = `<div>${zhDate}</div><div style="font-size:12px;color:#93c5fd;">${enDate}</div>`;
+      }
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock').textContent = now.toTimeString().slice(0, 8);
+      applyBilingualChrome(now);
+      if (cachedData || fallbackData) {
+        renderTable(cachedData || fallbackData, now);
+      }
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('btn-dep').classList.toggle('active', tab === 'departures');
+      document.getElementById('btn-arr').classList.toggle('active', tab === 'arrivals');
+      renderTable(cachedData || fallbackData);
+    }
+
+    function renderBilingualTh(zh, en) {
+      return `<th><div>${zh}</div><div style="font-size:12px;color:#93c5fd;font-weight:500;">${en}</div></th>`;
+    }
+
+    function renderTable(data, now = new Date()) {
+      const thead = document.getElementById('table-head');
+      const tbody = document.getElementById('table-body');
+      const nowMin = getCurrentMinutes(now);
+      tbody.innerHTML = '';
+
+      if (currentTab === 'departures') {
+        thead.innerHTML = `
+          <tr>
+            ${renderBilingualTh('車次', 'Train No.')}
+            ${renderBilingualTh('終到站', 'Destination')}
+            ${renderBilingualTh('發車時間', 'Departure Time')}
+            ${renderBilingualTh('登車時間', 'Boarding Time')}
+            ${renderBilingualTh('閘口關閉', 'Gate Close')}
+            ${renderBilingualTh('閘口', 'Gate')}
+            ${renderBilingualTh('狀態', 'Status')}
+            ${renderBilingualTh('備註', 'Remarks')}
+          </tr>`;
+        const rows = prepareTenTrains(data.departures, 'dep_time', nowMin);
+        rows.forEach(row => {
+          const boardMin = parseTimeToMinutes(row.boarding_time);
+          const closeMin = parseTimeToMinutes(row.gate_close_time);
+          const depMin = parseTimeToMinutes(row.dep_time);
+          const boardingCls = (boardMin !== null && closeMin !== null && nowMin >= boardMin && nowMin < closeMin) ? ' class="hl-boarding"' : '';
+          const closeCls = (closeMin !== null && depMin !== null && nowMin >= closeMin && nowMin < depMin) ? ' class="hl-gateclose"' : '';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="train-no">${row.train_no}</td>
+            <td>${formatBilingualStation(row.destination)}</td>
+            <td class="time-highlight${row.delayed ? ' delayed-time' : ''}">${row.delayed ? `ETD ${row.etd}<div class="scheduled-time">${row.scheduled_dep_time}</div>` : row.dep_time}</td>
+            <td${boardingCls || (row.delayed ? ' class="delayed-time"' : '')}>${row.boarding_time}</td>
+            <td${closeCls || (row.delayed ? ' class="delayed-time"' : '')}>${row.gate_close_time}</td>
+            <td><span class="gate-badge">${formatBilingualGate(row.gate)}</span>${row.platform_changed ? `<div class="f2-plat-change">轉台 P${row.scheduled_platform}→P${row.platform}</div>` : ''}</td>
+            <td><span class="status-badge ${row._statusClass}">${formatBilingualStatus(row.status)}</span></td>
+            <td style="font-size:15px;color:#cbd5e1;">${formatBilingualRemark(row)}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } else {
+        thead.innerHTML = `
+          <tr>
+            ${renderBilingualTh('車次', 'Train No.')}
+            ${renderBilingualTh('始發站', 'Origin')}
+            ${renderBilingualTh('終到站', 'Destination')}
+            ${renderBilingualTh('到達時間', 'Arrival Time')}
+            ${renderBilingualTh('到達月台', 'Arr. Platform')}
+            ${renderBilingualTh('狀態', 'Status')}
+            ${renderBilingualTh('備註', 'Remarks')}
+          </tr>`;
+        const rows = prepareTenTrains(data.arrivals, 'arr_time', nowMin);
+        rows.forEach(row => {
+          const arrMin = parseTimeToMinutes(row.arr_time);
+          const arrived = arrMin !== null && nowMin >= arrMin;
+          const nextDepMin = parseTimeToMinutes(row.next_dep_time);
+          const checkOpenMin = nextDepMin !== null ? nextDepMin - 15 : null;
+          let statusLabel = '準時', statusCls = 'status-ok';
+          if (row.delayed) { statusLabel = '延誤'; statusCls = 'status-err'; }
+          else if (arrived && checkOpenMin !== null && nowMin >= checkOpenMin) { statusLabel = '已到達'; statusCls = 'status-err'; }
+          else if (arrived) { statusLabel = '到達'; statusCls = 'status-warn'; }
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="train-no">${row.train_no}</td>
+            <td>${formatBilingualStation(row.origin)}</td>
+            <td>${formatBilingualStation(row.destination)}</td>
+            <td class="time-highlight${row.delayed ? ' delayed-time' : ''}">${row.delayed ? `ETA ${row.eta}<div class="scheduled-time">${row.scheduled_arr_time}</div>` : row.arr_time}</td>
+            <td><span class="gate-badge">${row.platform ?? '-'}</span>${row.platform_changed ? `<div class="f2-plat-change">轉台 P${row.scheduled_platform}→P${row.platform}</div>` : ''}</td>
+            <td><span class="status-badge ${statusCls}">${formatBilingualStatus(statusLabel)}</span></td>
+            <td style="font-size:15px;color:#cbd5e1;">${formatBilingualRemark(row)}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    function loadEmbeddedData() {
+      const syncText = document.getElementById('sync-status');
+      const syncDot = document.getElementById('sync-dot');
+      cachedData = fallbackData;
+      if (syncDot) {
+        syncDot.style.backgroundColor = '#22c55e';
+        syncDot.style.boxShadow = '0 0 8px #22c55e';
+      }
+      if (syncText) {
+        syncText.textContent = `內嵌班次資料 Embedded Data · 更新時間：${fallbackData.updated_at}`;
+      }
+      renderTable(fallbackData);
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+    loadEmbeddedData();
+  </script>
+</body>
+</html>
